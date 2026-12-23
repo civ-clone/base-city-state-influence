@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/base-city-state-influence",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Influence with city states for civ-clone: each has a type, from an open list, friends and one ally; gifts of gold, and what going to war with one costs; and what each type gives the players it’s on good terms with. The numbers are left to rules.",
   "main": "index.js",
   "types": "index.d.ts",

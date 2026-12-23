@@ -21,6 +21,9 @@ const cityStateReport = (game, player) => !(0, standing_1.seeksInfluence)(game, 
             standing: (0, standing_1.standingWith)(game, player, cityState),
             friendAt: (0, standing_1.influenceNumber)(game, 'friend', player, cityState),
             allyAt: (0, standing_1.influenceNumber)(game, 'ally', player, cityState),
+            most: (0, standing_1.influenceNumber)(game, 'most', player, cityState),
+            landCost: (0, standing_1.landCost)(game, player, cityState),
+            onLand: (0, standing_1.isOnLand)(game, player, cityState),
             ally: ally === null
                 ? null
                 : {

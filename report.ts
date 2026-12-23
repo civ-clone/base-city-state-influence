@@ -6,6 +6,8 @@ import {
   haveMet,
   influenceNumber,
   influenceOf,
+  isOnLand,
+  landCost,
   seeksInfluence,
   standingCityStates,
   standingWith,
@@ -36,6 +38,11 @@ export type ReportedCityState = {
   /** The influence each standing needs. */
   friendAt: number;
   allyAt: number;
+  /** The most influence they can have. */
+  most: number;
+  /** The influence each turn that ends with units of theirs on its land costs them, and whether any are there now. */
+  landCost: number;
+  onLand: boolean;
   /** Its ally: the player, another they've met (by civilization), or one they haven't. */
   ally: { own: boolean; civilization: string | null } | null;
   bonuses: ReportedBonus[];
@@ -68,6 +75,9 @@ export const cityStateReport = (
             standing: standingWith(game, player, cityState),
             friendAt: influenceNumber(game, 'friend', player, cityState),
             allyAt: influenceNumber(game, 'ally', player, cityState),
+            most: influenceNumber(game, 'most', player, cityState),
+            landCost: landCost(game, player, cityState),
+            onLand: isOnLand(game, player, cityState),
             ally:
               ally === null
                 ? null

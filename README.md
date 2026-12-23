@@ -9,6 +9,8 @@ gives them as rules.
   back to 0. Enough makes them its friend; the one with most, if that's enough, is its ally (`standingWith`, `allyOf`). On a
   tie the present ally stays.
 - **Gifts.** `giveGift(game, player, cityState, gold)` spends gold on a city state they've met and are at peace with.
+- **Land.** A rule set or an add-on says whose units are on a city state's land (`OnLand`). Each turn that ends so costs
+  `on-land` influence, down to `on-land-least`, unless they're its friend or at war with it. With no such rule, no one pays.
 - **War.** A rule set says what peace is (`AtPeace`), calls `wrong(game, player, cityState)` when a player attacks one
   and `fought` for each battle after that, and makes the peace when one agrees to it (`PeaceMade`). It calls `endWar` for a
   peace made any other way. `makePeace` asks for it, once they've stopped fighting for
@@ -16,7 +18,8 @@ gives them as rules.
 - **The numbers** are rules whose answers are added up, so a package can move one without taking its rule's place:
   `InfluenceNumber` (what a friend and an ally need, the drift and so on), `GiftsOffered`, `GiftWorth` and `BonusGrowth`.
 - **Events.** `city-state:met` (the player, the city state) and `city-state:standing-changed` (the player, the city state,
-  their standing now and before, and its ally).
+  their standing now and before, and its ally), and `city-state:on-land` (the player, the city state, what each turn there
+  costs), which a rule set asks for with `tellOfLand` as a unit gets there. No one pays before they've been told.
 - `cityStateReport(game, player)` is what a player may be told of each they've met, as plain data.
 
 ## Adding a type

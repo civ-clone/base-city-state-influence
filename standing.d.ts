@@ -64,6 +64,48 @@ export declare const addInfluence: (
   cityState: Player,
   amount: number
 ) => void;
+/** Whether `player` has a unit on `cityState`'s land (`OnLand`). */
+export declare const isOnLand: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => boolean;
+/**
+ * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
+ *  ally, who come and go freely, nor in a war, which has cost them already, nor before they've met.
+ */
+export declare const landCost: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => number;
+/** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
+export declare const TOLD_FOR = 10;
+/** Whether `player` has been told of the units they have on `cityState`'s land now, as `tellOfLand` does. */
+export declare const knowsOfLand: (
+  player: Player,
+  cityState: Player
+) => boolean;
+/**
+ * `player` has units on `cityState`'s land: where that costs them anything, they pay from the end of this turn, and
+ *  unless they've been told lately, the engine's event `city-state:on-land` tells them (the player, the city state, what each
+ *  turn costs).
+ */
+export declare const tellOfLand: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => void;
+/**
+ * As `player`'s turn starts, tells them of each city state whose land they have come to pay for without a move: they've
+ *  met, or made peace, or are friends no longer, or its land has grown around their units.
+ */
+export declare const reviewLand: (game: Game, player: Player) => void;
+/**
+ * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
+ *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
+ */
+export declare const chargeForLand: (game: Game, player: Player) => void;
 /** Moves the influence `player` has with every city state a turn back towards 0. */
 export declare const driftInfluence: (game: Game, player: Player) => void;
 /** Whether `player` can send `cityState` gifts that count: they've met, and are at peace. */
