@@ -6,6 +6,7 @@ import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Game from '@civ-clone/core-game/Game';
 import GiftWorth from './Rules/GiftWorth';
 import GiftsOffered from './Rules/GiftsOffered';
+import OnLand from './Rules/OnLand';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import PeaceMade from './Rules/PeaceMade';
 import Player from '@civ-clone/core-player/Player';
@@ -190,6 +191,54 @@ export const addInfluence = (
         )
       )
     );
+  });
+
+/** Whether `player` has a unit on `cityState`'s land (`OnLand`). */
+export const isOnLand = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): boolean =>
+  game.rules
+    .process(OnLand, player, cityState)
+    .some((answer: boolean) => answer);
+
+/**
+ * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
+ *  ally, who come and go freely, nor in a war, which has cost them already.
+ */
+export const landCost = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): number =>
+  !seeksInfluence(game, player) ||
+  atWarWith(game, player, cityState) ||
+  standingWith(game, player, cityState) !== 'none'
+    ? 0
+    : Math.max(0, influenceNumber(game, 'on-land', player, cityState));
+
+/**
+ * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
+ *  have there. It takes them no lower than going to war would (`wronged`).
+ */
+export const chargeForLand = (game: Game, player: Player): void =>
+  standingCityStates(game).forEach((cityState): void => {
+    const cost = landCost(game, player, cityState),
+      value = influenceOf(game, player, cityState),
+      least = Math.min(
+        value,
+        influenceNumber(game, 'wronged', player, cityState)
+      );
+
+    if (cost > 0 && value > least && isOnLand(game, player, cityState)) {
+      addInfluence(
+        game,
+        player,
+        cityState,
+        Math.max(least, value - cost) - value
+      );
+    }
   });
 
 /** Moves the influence `player` has with every city state a turn back towards 0. */

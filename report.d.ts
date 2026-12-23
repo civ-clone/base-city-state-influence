@@ -25,6 +25,11 @@ export type ReportedCityState = {
   /** The influence each standing needs. */
   friendAt: number;
   allyAt: number;
+  /** The most influence they can have. */
+  most: number;
+  /** The influence each turn that ends with units of theirs on its land costs them, and whether any are there now. */
+  landCost: number;
+  onLand: boolean;
   /** Its ally: the player, another they've met (by civilization), or one they haven't. */
   ally: {
     own: boolean;

@@ -7,7 +7,8 @@ import Rule from '@civ-clone/core-rule/Rule';
  * - `gift-window`: how many turns after a gift another counts as following it;
  * - `wronged`: what influence falls to with a city state the player goes to war with;
  * - `wronged-others`: how much they lose with every other city state they've met;
- * - `peace-after`: how many turns must pass without a battle before a city state makes peace again.
+ * - `peace-after`: how many turns must pass without a battle before a city state makes peace again;
+ * - `on-land`: how much each turn a player's units end on its land costs them, unless they're its friend.
  */
 export type InfluenceNumberName =
   | 'friend'
@@ -17,7 +18,8 @@ export type InfluenceNumberName =
   | 'gift-window'
   | 'wronged'
   | 'wronged-others'
-  | 'peace-after';
+  | 'peace-after'
+  | 'on-land';
 /**
  * One of the numbers influence works by, for a player and a city state. The answers are added up, so a package can move
  *  one without taking its rule's place: a shared religion that slows the drift, say.

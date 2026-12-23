@@ -1,6 +1,9 @@
 import { GiveGift, MakePeace } from './PlayerActions/CityStateActions';
-import { cityStateFell, driftInfluence, dropDefeated } from './standing';
 import {
+  chargeForLand,
+  cityStateFell,
+  driftInfluence,
+  dropDefeated,
   haveMet,
   mayGive,
   seeksInfluence,
@@ -44,7 +47,8 @@ const registered: WeakSet<Game> = new WeakSet();
  * What `game` needs for its city states to have friends and allies, once however many times it is asked:
  *
  * - each city state is dealt a type as it starts, or as the game is loaded where it was saved before there were types;
- * - as a player's turn starts, their influence drifts back towards 0, and which of their cities get what they're given is
+ * - as a player's turn starts, they pay for having ended the last on a city state's land (`OnLand`), their influence
+ *   drifts back towards 0, and which of their cities get what they're given is
  *   settled. That is after everything else that happens as a turn starts, so what those cities make then is by what was
  *   settled the turn before;
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
@@ -90,6 +94,8 @@ export const registerCityStateInfluence = (game: Game): void => {
           return;
         }
 
+        // By how they stood as the turn ended, so before it fades.
+        chargeForLand(game, player);
         driftInfluence(game, player);
         settleBonuses(game, player);
       })

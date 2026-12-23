@@ -31,6 +31,7 @@ import GiftWorth from '../Rules/GiftWorth';
 import GiftsOffered from '../Rules/GiftsOffered';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import InfluenceNumber, { InfluenceNumberName } from '../Rules/InfluenceNumber';
+import OnLand from '../Rules/OnLand';
 import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import PeaceMade from '../Rules/PeaceMade';
 import Player from '@civ-clone/core-player/Player';
@@ -66,6 +67,7 @@ const numbers: Record<InfluenceNumberName, number> = {
   wronged: -60,
   'wronged-others': 10,
   'peace-after': 10,
+  'on-land': 2,
 };
 
 let growth = 0;
@@ -207,6 +209,53 @@ describe('Influence', (): void => {
     expect(influenceOf(game, free, held)).equal(59);
     expect(allyOf(game, held)).equal(null);
     expect(standingWith(game, free, held)).equal('friend');
+  });
+
+  it('should be lost by a turn on its land, but not by its friends or in a war', async (): Promise<void> => {
+    const { free, game, held, meet, other, second } = await start(),
+      on = new Set<Player>([free]),
+      turn = (): number => {
+        game.rules.process(TurnStart, free);
+
+        return influenceOf(game, free, held);
+      };
+
+    meet(free, held);
+    meet(free, second);
+    game.rules.register(
+      new OnLand(
+        new Effect(
+          (player: Player, cityState: Player): boolean =>
+            cityState === held && on.has(player)
+        )
+      )
+    );
+
+    addInfluence(game, free, held, 31);
+    expect(cityStateReport(game, free)[0]).to.include({
+      landCost: 0,
+      most: 100,
+      onLand: true,
+    });
+    // It fades by one a turn, and they're friends as each of the first two ends.
+    expect([turn(), turn(), turn()]).eql([30, 29, 26]);
+    expect(cityStateReport(game, free)[0]).to.include({ landCost: 2 });
+    expect(influenceOf(game, free, second)).equal(0);
+    expect(influenceOf(game, other, held)).equal(0);
+
+    on.clear();
+    expect(turn()).equal(25);
+    expect(cityStateReport(game, free)[0]).to.include({ onLand: false });
+    on.add(free);
+
+    addInfluence(game, free, held, -84);
+    // Down to what going to war costs, then no lower.
+    expect([turn(), turn()]).eql([-59, -59]);
+    addInfluence(game, free, held, -21);
+    expect(turn()).equal(-79);
+
+    wrong(game, free, held);
+    expect(turn()).equal(-78);
   });
 
   it('should be bought with gifts that are worth less soon after another', async (): Promise<void> => {
@@ -491,6 +540,9 @@ describe('A player’s city states', (): void => {
       standing: 'friend',
       friendAt: 30,
       allyAt: 60,
+      most: 100,
+      landCost: 0,
+      onLand: false,
       ally: { own: false, civilization: null },
       bonuses: [
         {

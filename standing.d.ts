@@ -64,6 +64,26 @@ export declare const addInfluence: (
   cityState: Player,
   amount: number
 ) => void;
+/** Whether `player` has a unit on `cityState`'s land (`OnLand`). */
+export declare const isOnLand: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => boolean;
+/**
+ * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
+ *  ally, who come and go freely, nor in a war, which has cost them already.
+ */
+export declare const landCost: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => number;
+/**
+ * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
+ *  have there. It takes them no lower than going to war would (`wronged`).
+ */
+export declare const chargeForLand: (game: Game, player: Player) => void;
 /** Moves the influence `player` has with every city state a turn back towards 0. */
 export declare const driftInfluence: (game: Game, player: Player) => void;
 /** Whether `player` can send `cityState` gifts that count: they've met, and are at peace. */

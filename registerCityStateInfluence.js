@@ -3,7 +3,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.registerCityStateInfluence = exports.influenceRuleIds = void 0;
 const CityStateActions_1 = require("./PlayerActions/CityStateActions");
 const standing_1 = require("./standing");
-const standing_2 = require("./standing");
 const Action_1 = require("@civ-clone/core-player/Rules/Action");
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Contact_1 = require("@civ-clone/base-diplomacy-interaction-contact/Contact");
@@ -33,7 +32,8 @@ const registered = new WeakSet();
  * What `game` needs for its city states to have friends and allies, once however many times it is asked:
  *
  * - each city state is dealt a type as it starts, or as the game is loaded where it was saved before there were types;
- * - as a player's turn starts, their influence drifts back towards 0, and which of their cities get what they're given is
+ * - as a player's turn starts, they pay for having ended the last on a city state's land (`OnLand`), their influence
+ *   drifts back towards 0, and which of their cities get what they're given is
  *   settled. That is after everything else that happens as a turn starts, so what those cities make then is by what was
  *   settled the turn before;
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
@@ -49,31 +49,33 @@ const registerCityStateInfluence = (game) => {
         return;
     }
     registered.add(game);
-    const hasAny = () => new Criterion_1.default(() => game.extension(CityState_1.cityStates).length > 0), metCityStates = (player) => (0, standing_2.standingCityStates)(game).filter((cityState) => (0, standing_2.haveMet)(game, player, cityState));
+    const hasAny = () => new Criterion_1.default(() => game.extension(CityState_1.cityStates).length > 0), metCityStates = (player) => (0, standing_1.standingCityStates)(game).filter((cityState) => (0, standing_1.haveMet)(game, player, cityState));
     game.classes.register(CityStateAffairs_1.default, Influence_1.default);
     game.engine.on('game:loaded', () => (0, types_1.dealTypes)(game));
     game.rules.register(new Spawn_1.default(exports.influenceRuleIds.spawn, new Low_1.default(), hasAny(), new Effect_1.default(() => (0, types_1.dealTypes)(game))), new TurnStart_1.default(exports.influenceRuleIds.turn, new Low_1.default(), hasAny(), new Effect_1.default((player) => {
         (0, standing_1.dropDefeated)(game);
-        if (!(0, standing_2.seeksInfluence)(game, player)) {
+        if (!(0, standing_1.seeksInfluence)(game, player)) {
             return;
         }
+        // By how they stood as the turn ended, so before it fades.
+        (0, standing_1.chargeForLand)(game, player);
         (0, standing_1.driftInfluence)(game, player);
         (0, bonuses_1.settleBonuses)(game, player);
     })), new Lost_1.default(exports.influenceRuleIds.fell, hasAny(), new Criterion_1.default((city, loser) => (0, cityStateOf_1.isCityState)(game, loser)), new Effect_1.default((city, loser, by) => (0, standing_1.cityStateFell)(game, loser, by))), new Created_1.default(exports.influenceRuleIds.met, hasAny(), new Criterion_1.default((interaction) => interaction instanceof Contact_1.default), new Effect_1.default((interaction) => {
-        const players = interaction.players(), cityState = players.find((player) => (0, cityStateOf_1.isCityState)(game, player)), player = players.find((player) => (0, standing_2.seeksInfluence)(game, player));
+        const players = interaction.players(), cityState = players.find((player) => (0, cityStateOf_1.isCityState)(game, player)), player = players.find((player) => (0, standing_1.seeksInfluence)(game, player));
         if (cityState !== undefined && player !== undefined) {
             game.engine.emit('city-state:met', player, cityState);
         }
     })), new Action_1.default(exports.influenceRuleIds.actions, hasAny(), new Effect_1.default((player) => {
-        if (!(0, standing_2.seeksInfluence)(game, player)) {
+        if (!(0, standing_1.seeksInfluence)(game, player)) {
             return [];
         }
         const met = metCityStates(player);
         return [
-            ...(met.some((cityState) => (0, standing_2.mayGive)(game, player, cityState))
+            ...(met.some((cityState) => (0, standing_1.mayGive)(game, player, cityState))
                 ? [new CityStateActions_1.GiveGift(player)]
                 : []),
-            ...(met.some((cityState) => (0, standing_2.turnsToPeace)(game, player, cityState) === 0)
+            ...(met.some((cityState) => (0, standing_1.turnsToPeace)(game, player, cityState) === 0)
                 ? [new CityStateActions_1.MakePeace(player)]
                 : []),
         ];
