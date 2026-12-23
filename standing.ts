@@ -225,13 +225,17 @@ export const TOLD_FOR = 10;
 // When each player was last told, by city state. Not saved: they're told again in a game that's loaded.
 const toldOfLand: WeakMap<Player, WeakMap<Player, number>> = new WeakMap();
 
-/** Whether `player` has been told what `cityState`'s land costs them, since it last cost them nothing. */
+// The city states whose land each player's units are on, and are to pay for, having been told so.
+const staying: WeakMap<Player, WeakSet<Player>> = new WeakMap();
+
+/** Whether `player` has been told of the units they have on `cityState`'s land now, as `tellOfLand` does. */
 export const knowsOfLand = (player: Player, cityState: Player): boolean =>
-  toldOfLand.get(player)?.has(cityState) ?? false;
+  staying.get(player)?.has(cityState) ?? false;
 
 /**
- * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
- *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ * `player` has units on `cityState`'s land: where that costs them anything, they pay from the end of this turn, and
+ *  unless they've been told lately, the engine's event `city-state:on-land` tells them (the player, the city state, what each
+ *  turn costs).
  */
 export const tellOfLand = (
   game: Game,
@@ -242,7 +246,17 @@ export const tellOfLand = (
     turn = game.turn.value(),
     cost = landCost(game, player, cityState);
 
-  if (cost === 0 || (last !== undefined && turn - last < TOLD_FOR)) {
+  if (cost === 0) {
+    return;
+  }
+
+  if (!staying.has(player)) {
+    staying.set(player, new WeakSet());
+  }
+
+  staying.get(player)!.add(cityState);
+
+  if (last !== undefined && turn - last < TOLD_FOR) {
     return;
   }
 
@@ -260,12 +274,15 @@ export const tellOfLand = (
  */
 export const reviewLand = (game: Game, player: Player): void =>
   standingCityStates(game).forEach((cityState): void => {
-    if (landCost(game, player, cityState) === 0) {
+    const free = landCost(game, player, cityState) === 0;
+
+    if (free) {
       toldOfLand.get(player)?.delete(cityState);
-    } else if (
-      !knowsOfLand(player, cityState) &&
-      isOnLand(game, player, cityState)
-    ) {
+    }
+
+    if (free || !isOnLand(game, player, cityState)) {
+      staying.get(player)?.delete(cityState);
+    } else if (!knowsOfLand(player, cityState)) {
       tellOfLand(game, player, cityState);
     }
   });

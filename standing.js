@@ -137,17 +137,27 @@ exports.landCost = landCost;
 exports.TOLD_FOR = 10;
 // When each player was last told, by city state. Not saved: they're told again in a game that's loaded.
 const toldOfLand = new WeakMap();
-/** Whether `player` has been told what `cityState`'s land costs them, since it last cost them nothing. */
-const knowsOfLand = (player, cityState) => { var _a, _b; return (_b = (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.has(cityState)) !== null && _b !== void 0 ? _b : false; };
+// The city states whose land each player's units are on, and are to pay for, having been told so.
+const staying = new WeakMap();
+/** Whether `player` has been told of the units they have on `cityState`'s land now, as `tellOfLand` does. */
+const knowsOfLand = (player, cityState) => { var _a, _b; return (_b = (_a = staying.get(player)) === null || _a === void 0 ? void 0 : _a.has(cityState)) !== null && _b !== void 0 ? _b : false; };
 exports.knowsOfLand = knowsOfLand;
 /**
- * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
- *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ * `player` has units on `cityState`'s land: where that costs them anything, they pay from the end of this turn, and
+ *  unless they've been told lately, the engine's event `city-state:on-land` tells them (the player, the city state, what each
+ *  turn costs).
  */
 const tellOfLand = (game, player, cityState) => {
     var _a;
     const last = (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.get(cityState), turn = game.turn.value(), cost = (0, exports.landCost)(game, player, cityState);
-    if (cost === 0 || (last !== undefined && turn - last < exports.TOLD_FOR)) {
+    if (cost === 0) {
+        return;
+    }
+    if (!staying.has(player)) {
+        staying.set(player, new WeakSet());
+    }
+    staying.get(player).add(cityState);
+    if (last !== undefined && turn - last < exports.TOLD_FOR) {
         return;
     }
     if (!toldOfLand.has(player)) {
@@ -162,12 +172,15 @@ exports.tellOfLand = tellOfLand;
  *  met, or made peace, or are friends no longer, or its land has grown around their units.
  */
 const reviewLand = (game, player) => (0, exports.standingCityStates)(game).forEach((cityState) => {
-    var _a;
-    if ((0, exports.landCost)(game, player, cityState) === 0) {
+    var _a, _b;
+    const free = (0, exports.landCost)(game, player, cityState) === 0;
+    if (free) {
         (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.delete(cityState);
     }
-    else if (!(0, exports.knowsOfLand)(player, cityState) &&
-        (0, exports.isOnLand)(game, player, cityState)) {
+    if (free || !(0, exports.isOnLand)(game, player, cityState)) {
+        (_b = staying.get(player)) === null || _b === void 0 ? void 0 : _b.delete(cityState);
+    }
+    else if (!(0, exports.knowsOfLand)(player, cityState)) {
         (0, exports.tellOfLand)(game, player, cityState);
     }
 });

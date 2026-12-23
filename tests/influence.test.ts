@@ -13,6 +13,7 @@ import {
   standingWith,
   turnsToPeace,
   wrong,
+  TOLD_FOR,
 } from '../standing';
 import { bonusesOf, yieldBonus } from '../bonuses';
 import { chooseType, dealTypes, typeOf } from '../types';
@@ -263,8 +264,15 @@ describe('Influence', (): void => {
     expect(turn()).equal(25);
     expect(cityStateReport(game, free)[0]).to.include({ onLand: false });
     on.add(free);
+    // Long after, its land grows around them: told before they pay again.
+    for (let turns = 0; turns < TOLD_FOR; turns++) {
+      game.turn.increment();
+    }
 
-    addInfluence(game, free, held, -84);
+    expect([turn(), told.length]).eql([24, 3]);
+    expect([turn(), told.length]).eql([21, 3]);
+
+    addInfluence(game, free, held, -80);
     // Down to what going to war costs, then no lower.
     expect([turn(), turn()]).eql([-59, -59]);
     addInfluence(game, free, held, -21);

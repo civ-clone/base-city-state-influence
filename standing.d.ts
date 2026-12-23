@@ -81,14 +81,15 @@ export declare const landCost: (
 ) => number;
 /** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
 export declare const TOLD_FOR = 10;
-/** Whether `player` has been told what `cityState`'s land costs them, since it last cost them nothing. */
+/** Whether `player` has been told of the units they have on `cityState`'s land now, as `tellOfLand` does. */
 export declare const knowsOfLand: (
   player: Player,
   cityState: Player
 ) => boolean;
 /**
- * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
- *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ * `player` has units on `cityState`'s land: where that costs them anything, they pay from the end of this turn, and
+ *  unless they've been told lately, the engine's event `city-state:on-land` tells them (the player, the city state, what each
+ *  turn costs).
  */
 export declare const tellOfLand: (
   game: Game,
