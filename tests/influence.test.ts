@@ -1,0 +1,536 @@
+import {
+  allyOf,
+  addInfluence,
+  atPeaceWith,
+  driftInfluence,
+  giftsFor,
+  giveGift,
+  goldTreasury,
+  influenceOf,
+  makePeace,
+  mayGive,
+  standingWith,
+  turnsToPeace,
+  wrong,
+} from '../standing';
+import { bonusesOf, yieldBonus } from '../bonuses';
+import { chooseType, dealTypes, typeOf } from '../types';
+import { cityStateById, cityStateReport } from '../report';
+import setUp, { Plains, Testers } from './lib/setUp';
+import AtPeace from '../Rules/AtPeace';
+import BonusGrowth from '../Rules/BonusGrowth';
+import City from '@civ-clone/core-city/City';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import CityStateType, { cityStateTypes } from '../CityStateType';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import GiftWorth from '../Rules/GiftWorth';
+import GiftsOffered from '../Rules/GiftsOffered';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import InfluenceNumber, { InfluenceNumberName } from '../Rules/InfluenceNumber';
+import Palace from '@civ-clone/base-city-improvement-palace/Palace';
+import PeaceMade from '../Rules/PeaceMade';
+import Player from '@civ-clone/core-player/Player';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import Priority from '@civ-clone/core-rule/Priority';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import Yield from '@civ-clone/core-yield/Yield';
+import YieldModifier from '@civ-clone/core-city/Rules/YieldModifier';
+import YieldRule from '@civ-clone/core-city/Rules/Yield';
+import { cityStateAffairs } from '../CityStateAffairs';
+import { expect } from 'chai';
+import { gameForLoad } from '@civ-clone/core-save-game/gameForLoad';
+import { hydrate } from '@civ-clone/core-save-game/hydrate';
+import { influences } from '../Influence';
+import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
+import { registerCityStateInfluence } from '../registerCityStateInfluence';
+import { registerCityStates } from '@civ-clone/base-city-state/registerCityStates';
+import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
+import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
+import { save } from '@civ-clone/core-save-game/save';
+
+class Learned extends CityStateType {}
+class Festive extends CityStateType {}
+class Research extends Yield {}
+class Luxuries extends Yield {}
+
+const numbers: Record<InfluenceNumberName, number> = {
+  friend: 30,
+  ally: 60,
+  most: 100,
+  drift: 1,
+  'gift-window': 10,
+  wronged: -60,
+  'wronged-others': 10,
+  'peace-after': 10,
+};
+
+let growth = 0;
+
+const register = (game: Game): void => {
+  registerCityStates(game);
+  registerCityStateInfluence(game);
+  registerCityStateInfluence(game);
+  growth = 0;
+  game.extension(cityStateTypes).register(Learned, Festive);
+  game.classes.register(Learned, Festive);
+  game.rules.register(
+    ...Object.entries(numbers).map(
+      ([name, value]) =>
+        new InfluenceNumber(
+          `test:${name}`,
+          new Criterion((asked: InfluenceNumberName) => asked === name),
+          new Effect((): number => value)
+        )
+    ),
+    new GiftsOffered(new Effect((): number[] => [200, 50])),
+    new GiftWorth(
+      new Effect(
+        (gold: number, lately: number): number =>
+          (gold === 200 ? 48 : 11) / 2 ** lately
+      )
+    ),
+    new BonusGrowth(new Effect((): number => growth)),
+    ...yieldBonus(game, Learned, Research, {
+      friend: 2,
+      ally: 5,
+      cities: { kind: 'capital' },
+    }),
+    ...yieldBonus(game, Festive, Luxuries, {
+      friend: 2,
+      ally: 2,
+      cities: { kind: 'largest', friend: 1, ally: 2 },
+    })
+  );
+};
+
+const start = async () => {
+  const { city, free, game, held, world } = await setUp(register),
+    other = new Player(game.rules),
+    second = new Player(game.rules),
+    found = (player: Player, x: number, y: number, size: number): City => {
+      const founded = city(player, x, y),
+        grown = new CityGrowth(founded, game.rules);
+
+      game.cityGrowth.register(grown);
+
+      while (grown.size() < size) {
+        grown.grow();
+      }
+
+      return founded;
+    },
+    meet = (...players: Player[]): void =>
+      game.interactions.register(
+        new Contact(...players, game.rules, game.turn)
+      );
+
+  [other, second].forEach((player) => {
+    player.setCivilization(new Testers(game.attributes, game.cityNames));
+    game.players.register(player);
+  });
+  game.players
+    .entries()
+    .forEach((player) =>
+      game.playerTreasuries.register(
+        new PlayerTreasury(player, Gold, game.cityBuilds, game.rules)
+      )
+    );
+  [held, second].forEach((player) => makeCityState(game, player));
+  chooseType(game, held, Learned);
+  chooseType(game, second, Festive);
+  found(held, 1, 1, 1);
+  found(second, 6, 1, 1);
+
+  return { found, free, game, held, meet, other, second };
+};
+
+const turns = (game: Game, count: number): void => {
+  for (let turn = 0; turn < count; turn++) {
+    game.turn.increment();
+  }
+};
+
+describe('Influence', (): void => {
+  it('should make friends, then one ally, who stays it until another has more', async (): Promise<void> => {
+    const { free, game, held, meet, other } = await start(),
+      told: unknown[][] = [];
+
+    meet(free, held);
+    game.engine.on('city-state:standing-changed', (...args: unknown[]) => {
+      told.push(args);
+    });
+
+    addInfluence(game, free, held, 29);
+    expect(standingWith(game, free, held)).equal('none');
+    addInfluence(game, free, held, 1);
+    expect(standingWith(game, free, held)).equal('friend');
+    addInfluence(game, free, held, 30);
+    expect(standingWith(game, free, held)).equal('ally');
+    addInfluence(game, other, held, 60);
+    expect(allyOf(game, held)).equal(free);
+    expect(standingWith(game, other, held)).equal('friend');
+    addInfluence(game, other, held, 1);
+    expect(allyOf(game, held)).equal(other);
+    expect(standingWith(game, free, held)).equal('friend');
+    expect(told).eql([
+      [free, held, 'friend', 'none', null],
+      [free, held, 'ally', 'friend', free],
+      [other, held, 'friend', 'none', free],
+      [free, held, 'friend', 'ally', other],
+      [other, held, 'ally', 'friend', other],
+    ]);
+  });
+
+  it('should stop at the most, and drift towards 0 from either side, losing the ally on the way', async (): Promise<void> => {
+    const { free, game, held, other } = await start();
+
+    addInfluence(game, free, held, 500);
+    expect(influenceOf(game, free, held)).equal(100);
+    addInfluence(game, other, held, -1);
+
+    [free, other].forEach((player) => {
+      driftInfluence(game, player);
+      driftInfluence(game, player);
+    });
+
+    expect(influenceOf(game, free, held)).equal(98);
+    expect(influenceOf(game, other, held)).equal(0);
+
+    for (let turn = 0; turn < 39; turn++) {
+      game.rules.process(TurnStart, free);
+    }
+
+    expect(influenceOf(game, free, held)).equal(59);
+    expect(allyOf(game, held)).equal(null);
+    expect(standingWith(game, free, held)).equal('friend');
+  });
+
+  it('should be bought with gifts that are worth less soon after another', async (): Promise<void> => {
+    const { free, game, held, meet } = await start(),
+      mine = goldTreasury(game, free)!,
+      theirs = goldTreasury(game, held)!;
+
+    mine.set(500);
+    expect(giftsFor(game, free, held)).eql([]);
+    expect(giveGift(game, free, held, 50)).false;
+
+    meet(free, held);
+
+    expect(giftsFor(game, free, held)).eql([
+      { gold: 50, worth: 11 },
+      { gold: 200, worth: 48 },
+    ]);
+    expect(giveGift(game, free, held, 60)).false;
+    expect(giveGift(game, free, held, 200, 47)).false;
+    expect(giveGift(game, free, held, 200, 48)).true;
+    expect([mine.value(), theirs.value()]).eql([300, 200]);
+    expect(influenceOf(game, free, held)).equal(48);
+
+    turns(game, 9);
+    expect(giftsFor(game, free, held)[0].worth).equal(5);
+    expect(giveGift(game, free, held, 50)).true;
+    expect(giftsFor(game, free, held)[0].worth).equal(2);
+    turns(game, 10);
+    expect(giftsFor(game, free, held)[0].worth).equal(11);
+
+    mine.set(49);
+    expect(giveGift(game, free, held, 50)).false;
+    expect(mine.value()).equal(49);
+  });
+
+  it('should not be had by a city state, nor bought without peace', async (): Promise<void> => {
+    const { free, game, held, meet, second } = await start();
+
+    let peace = true;
+
+    meet(free, held);
+    meet(second, held);
+    game.rules.register(new AtPeace(new Effect((): boolean => peace)));
+
+    expect(mayGive(game, second, held)).false;
+    expect(mayGive(game, free, held)).true;
+    peace = false;
+    expect(mayGive(game, free, held)).false;
+  });
+
+  it('should be lost by going to war, with every city state met, until it makes peace', async (): Promise<void> => {
+    const { free, game, held, meet, other, second } = await start(),
+      made: Player[][] = [];
+
+    game.rules.register(
+      new PeaceMade(
+        new Effect((...players: [Player, Player]): void => {
+          made.push(players);
+        })
+      )
+    );
+    meet(free, held);
+    meet(free, second);
+    addInfluence(game, free, held, 70);
+    addInfluence(game, free, second, 65);
+
+    wrong(game, free, held);
+
+    expect(influenceOf(game, free, held)).equal(-60);
+    expect(influenceOf(game, free, second)).equal(55);
+    expect(allyOf(game, held)).equal(null);
+    expect(allyOf(game, second)).equal(null);
+    expect(atPeaceWith(game, free, held)).false;
+    expect(giftsFor(game, free, held)).eql([]);
+    expect(makePeace(game, free, held)).false;
+
+    turns(game, 6);
+    wrong(game, free, held);
+    // The same war: nothing more is lost, but the wait starts again.
+    expect(influenceOf(game, free, second)).equal(55);
+    expect(turnsToPeace(game, free, held)).equal(10);
+    turns(game, 10);
+    expect(turnsToPeace(game, free, held)).equal(0);
+    expect(makePeace(game, free, held)).true;
+    expect(made).eql([[free, held]]);
+    expect(turnsToPeace(game, free, held)).equal(null);
+    expect(mayGive(game, free, held)).true;
+
+    // Another war is another wrong. One it has never met thinks nothing of it.
+    wrong(game, other, held);
+    expect(influenceOf(game, other, second)).equal(0);
+  });
+
+  it('should end when its city is taken, and when a player is defeated', async (): Promise<void> => {
+    const { free, game, held, meet, other, second } = await start();
+
+    meet(free, second);
+    addInfluence(game, free, held, 70);
+    addInfluence(game, other, second, 70);
+
+    game.cities.getByPlayer(held)[0].capture(free);
+
+    expect(game.extension(influences).byCityState(held)).eql([]);
+    expect(allyOf(game, held)).equal(null);
+    expect(influenceOf(game, free, second)).equal(-10);
+
+    game.players.unregister(other);
+    game.rules.process(TurnStart, free);
+
+    expect(allyOf(game, second)).equal(null);
+    expect(influenceOf(game, other, second)).equal(0);
+  });
+});
+
+describe('A city state’s type', (): void => {
+  it('should be dealt each once before any twice, counting those picked', async (): Promise<void> => {
+    const { game } = await setUp(register),
+      players = [1, 2, 3, 4].map(() => {
+        const player = new Player(game.rules);
+
+        game.players.register(player);
+        makeCityState(game, player);
+
+        return player;
+      });
+
+    chooseType(game, players[2], Festive);
+    dealTypes(game);
+
+    const types = players.map((player) => typeOf(game, player));
+
+    expect(types[2]).equal(Festive);
+    expect(types.filter((Type) => Type === Learned)).length(2);
+    expect(types.filter((Type) => Type === Festive)).length(2);
+
+    dealTypes(game);
+    expect(players.map((player) => typeOf(game, player))).eql(types);
+  });
+
+  it('should give a flat yield in the capital, by standing, and grow', async (): Promise<void> => {
+    const { found, free, game, held } = await start(),
+      small = found(free, 3, 3, 1),
+      large = found(free, 5, 5, 3),
+      research = (city: City): number => reduceYield(city.yields(), Research);
+
+    game.rules.register(
+      new YieldRule(new Effect((): Yield => new Research(3))),
+      new YieldModifier(
+        new Priority(4000),
+        new Effect(
+          (city: City, yields: Yield[]): Yield =>
+            new Research(reduceYield(yields, Research))
+        )
+      )
+    );
+
+    expect([small, large].map(research)).eql([6, 6]);
+    addInfluence(game, free, held, 30);
+    // With no capital, the largest.
+    expect([small, large].map(research)).eql([6, 8]);
+
+    game.cityImprovements.register(new Palace(small, game.rules));
+    expect([small, large].map(research)).eql([6, 8]);
+    game.rules.process(TurnStart, free);
+    addInfluence(game, free, held, 40);
+    expect([small, large].map(research)).eql([11, 6]);
+
+    growth = 4;
+    game.rules.process(TurnStart, free);
+    expect(research(small)).equal(6 + 25);
+  });
+
+  it('should give one in the largest cities, more of them for the ally, and two add up', async (): Promise<void> => {
+    const { found, free, game, held, other, second } = await start(),
+      cities = [
+        found(free, 3, 3, 1),
+        found(free, 5, 5, 3),
+        found(free, 3, 6, 2),
+      ],
+      theirs = found(other, 6, 6, 5),
+      luxuries = (city: City): number => reduceYield(city.yields(), Luxuries);
+
+    addInfluence(game, free, second, 30);
+    expect(cities.map(luxuries)).eql([0, 2, 0]);
+    addInfluence(game, free, second, 30);
+    expect(cities.map(luxuries)).eql([0, 2, 2]);
+    expect(luxuries(theirs)).equal(0);
+
+    chooseType(game, held, Festive);
+    addInfluence(game, free, held, 30);
+    expect(cities.map(luxuries)).eql([0, 4, 2]);
+    expect(bonusesOf(game, Festive)).length(1);
+  });
+});
+
+describe('A player’s city states', (): void => {
+  it('should be told to them, naming no one they haven’t met', async (): Promise<void> => {
+    const { free, game, held, meet, other } = await start();
+
+    expect(cityStateReport(game, free)).eql([]);
+    expect(cityStateById(game, free, held.id())).equal(null);
+
+    meet(free, held);
+    addInfluence(game, other, held, 60);
+    addInfluence(game, free, held, 31);
+
+    const [report, ...rest] = cityStateReport(game, free);
+
+    expect(rest).eql([]);
+    expect(report).eql({
+      id: held.id(),
+      civilization: 'Testers',
+      type: 'Learned',
+      influence: 31,
+      standing: 'friend',
+      friendAt: 30,
+      allyAt: 60,
+      ally: { own: false, civilization: null },
+      bonuses: [
+        {
+          yield: 'Research',
+          friend: { amount: 2, cities: null },
+          ally: { amount: 5, cities: null },
+        },
+      ],
+      gifts: [
+        { gold: 50, worth: 11 },
+        { gold: 200, worth: 48 },
+      ],
+      peaceIn: null,
+    });
+    meet(free, other);
+    expect(cityStateReport(game, free)[0].ally).eql({
+      own: false,
+      civilization: 'Testers',
+    });
+    expect(cityStateReport(game, held)).eql([]);
+    expect(cityStateById(game, free, held.id())).equal(held);
+  });
+
+  it('should be offered as actions only while there is something to do', async (): Promise<void> => {
+    const { free, game, held, meet } = await start(),
+      names = (): string[] =>
+        free.actions().map((action) => action.constructor.name);
+
+    expect(names()).eql([]);
+    meet(free, held);
+    expect(names()).eql(['GiveGift']);
+    wrong(game, free, held);
+    expect(names()).eql([]);
+    turns(game, 10);
+    expect(names()).eql(['MakePeace']);
+  });
+
+  it('should be told as they meet', async (): Promise<void> => {
+    const { free, game, held, meet, other } = await start(),
+      told: Player[][] = [];
+
+    game.engine.on('city-state:met', (...players: Player[]) => {
+      told.push(players);
+    });
+    meet(held, free);
+    meet(free, other);
+
+    expect(told).eql([[free, held]]);
+  });
+});
+
+describe('A saved game', (): void => {
+  const load = (game: Game): { file: string; loaded: Game } => {
+    game.engine.registerPlugins({ '@civ-clone/base-city-state': 'test' });
+    registerClasses(game);
+    game.classes.register(Plains, Testers, Contact, Gold);
+
+    const file = JSON.stringify(save(game, { name: 'test', createdAt: 0 })),
+      loaded = gameForLoad(game);
+
+    hydrate(JSON.parse(file), loaded);
+
+    return { file, loaded };
+  };
+
+  it('should keep influence, types, allies, gifts and wars', async (): Promise<void> => {
+    const { free, game, held, meet, other, second } = await start();
+
+    meet(free, held);
+    goldTreasury(game, free)!.set(500);
+    giveGift(game, free, held, 200);
+    addInfluence(game, free, held, 20);
+    wrong(game, other, second);
+
+    const { loaded } = load(game),
+      same = (player: Player): Player =>
+        loaded.players.entries().find((one) => one.id() === player.id())!,
+      influence = loaded.extension(influences).between(same(free), same(held))!;
+
+    expect(typeOf(loaded, same(held))).equal(Learned);
+    expect(typeOf(loaded, same(second))).equal(Festive);
+    expect(allyOf(loaded, same(held))).equal(same(free));
+    expect([influence.value(), influence.gifts()]).eql([68, 1]);
+    expect(influence.giftTurn()).equal(game.turn.value());
+    expect(influenceOf(loaded, same(other), same(second))).equal(-60);
+    expect(
+      loaded.extension(influences).between(same(other), same(second))!.warTurn()
+    ).equal(game.turn.value());
+  });
+
+  it('should hold nothing of it with no city state', async (): Promise<void> => {
+    const { free, game } = await setUp(register);
+
+    const { rng } = game;
+    let drawn = 0;
+
+    (game as { rng: () => number }).rng = () => {
+      drawn++;
+
+      return 0;
+    };
+    game.rules.process(TurnStart, free);
+    game.engine.emit('game:loaded');
+    (game as { rng: typeof rng }).rng = rng;
+
+    expect(drawn).equal(0);
+    expect(game.extension(cityStateAffairs).length).equal(0);
+    expect(game.extension(influences).length).equal(0);
+    expect(load(game).file).not.include('base-city-state-influence:');
+  });
+});

@@ -1,0 +1,32 @@
+import Player from '@civ-clone/core-player/Player';
+import Rule from '@civ-clone/core-rule/Rule';
+
+/**
+ * - `friend`, `ally`: the influence a player needs to be a city state's friend, or its ally;
+ * - `most`: the most influence a player can have;
+ * - `drift`: how far influence moves back towards 0 each turn;
+ * - `gift-window`: how many turns after a gift another counts as following it;
+ * - `wronged`: what influence falls to with a city state the player goes to war with;
+ * - `wronged-others`: how much they lose with every other city state they've met;
+ * - `peace-after`: how many turns must pass without a battle before a city state makes peace again.
+ */
+export type InfluenceNumberName =
+  | 'friend'
+  | 'ally'
+  | 'most'
+  | 'drift'
+  | 'gift-window'
+  | 'wronged'
+  | 'wronged-others'
+  | 'peace-after';
+
+/**
+ * One of the numbers influence works by, for a player and a city state. The answers are added up, so a package can move
+ *  one without taking its rule's place: a shared religion that slows the drift, say.
+ */
+export class InfluenceNumber extends Rule<
+  [name: InfluenceNumberName, player: Player, cityState: Player],
+  number
+> {}
+
+export default InfluenceNumber;

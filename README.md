@@ -1,0 +1,42 @@
+# base-city-state-influence
+
+Friends and allies for [city states](https://github.com/civ-clone/base-city-state). It holds no numbers: an add-on
+gives them as rules.
+
+- `registerCityStateInfluence(game)` gives a game the rules. With no city state in the game they change nothing, draw no
+  random number, and nothing is saved.
+- **Influence.** Each player who isn't a city state or the Barbarians has an influence with each city state, which drifts
+  back to 0. Enough makes them its friend; the one with most, if that's enough, is its ally (`standingWith`, `allyOf`). On a
+  tie the present ally stays.
+- **Gifts.** `giveGift(game, player, cityState, gold)` sends gold to a city state they've met and are at peace with.
+- **War.** A rule set says what peace is (`AtPeace`), calls `wrong(game, player, cityState)` when a player attacks one,
+  and makes the peace when one agrees to it (`PeaceMade`). `makePeace` asks for it, once they've stopped fighting for
+  `peace-after` turns.
+- **The numbers** are rules whose answers are added up, so a package can move one without taking its rule's place:
+  `InfluenceNumber` (what a friend and an ally need, the drift and so on), `GiftsOffered`, `GiftWorth` and `BonusGrowth`.
+- **Events.** `city-state:met` (the player, the city state) and `city-state:standing-changed` (the player, the city state,
+  their standing now and before, and its ally).
+- `cityStateReport(game, player)` is what a player may be told of each they've met, as plain data.
+
+## Adding a type
+
+`game.extension(cityStateTypes)` is an open list. Each city state is dealt a type from it, each once before any twice,
+unless one is picked for it (`chooseType`). A package adds its own with:
+
+```ts
+class CultureCityState extends CityStateType {}
+
+game.classes.register(CultureCityState);
+game.extension(cityStateTypes).register(CultureCityState);
+game.rules.register(
+  ...yieldBonus(game, CultureCityState, Culture, {
+    friend: 1,
+    ally: 3,
+    cities: { kind: 'largest', friend: 2, ally: 4 },
+  })
+);
+```
+
+`yieldBonus` is for a type that gives a yield, in the capital or in the largest cities. It's added once improvements and
+Wonders have added their shares. A type that gives something else registers rules of its own, by `standingWith` and
+`typeOf`.
