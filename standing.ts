@@ -226,7 +226,12 @@ export const mayGive = (
   haveMet(game, player, cityState) &&
   atPeaceWith(game, player, cityState);
 
-const giftsLately = (game: Game, player: Player, cityState: Player): number => {
+/** How many gifts `cityState` has had of `player`'s that another now would soon follow, each worth less than the last. */
+export const giftsLately = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): number => {
   const influence = game.extension(influences).between(player, cityState),
     turn = influence?.giftTurn() ?? null;
 

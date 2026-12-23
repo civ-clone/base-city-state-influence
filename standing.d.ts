@@ -72,6 +72,12 @@ export declare const mayGive: (
   player: Player,
   cityState: Player
 ) => boolean;
+/** How many gifts `cityState` has had of `player`'s that another now would soon follow, each worth less than the last. */
+export declare const giftsLately: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => number;
 /** A gift of gold a player can send, and the influence it would bring them now. */
 export type Gift = {
   gold: number;

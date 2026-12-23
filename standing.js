@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.turnsToPeace = exports.wrong = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.mayGive = exports.driftInfluence = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
+exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.turnsToPeace = exports.wrong = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
@@ -133,6 +133,7 @@ const mayGive = (game, player, cityState) => (0, cityStateOf_1.isCityState)(game
     (0, exports.haveMet)(game, player, cityState) &&
     (0, exports.atPeaceWith)(game, player, cityState);
 exports.mayGive = mayGive;
+/** How many gifts `cityState` has had of `player`'s that another now would soon follow, each worth less than the last. */
 const giftsLately = (game, player, cityState) => {
     var _a;
     const influence = game.extension(Influence_1.influences).between(player, cityState), turn = (_a = influence === null || influence === void 0 ? void 0 : influence.giftTurn()) !== null && _a !== void 0 ? _a : null;
@@ -143,12 +144,13 @@ const giftsLately = (game, player, cityState) => {
         ? influence.gifts()
         : 0;
 };
+exports.giftsLately = giftsLately;
 /** The gifts `player` can send `cityState`, whether or not they have the gold: none while no gift counts. */
 const giftsFor = (game, player, cityState) => {
     if (!(0, exports.mayGive)(game, player, cityState)) {
         return [];
     }
-    const lately = giftsLately(game, player, cityState);
+    const lately = (0, exports.giftsLately)(game, player, cityState);
     return [
         ...new Set(game.rules.process(GiftsOffered_1.default, player, cityState).flat()),
     ]
@@ -182,7 +184,7 @@ const giveGift = (game, player, cityState, gold, worth = null) => {
         (worth !== null && worth !== gift.worth)) {
         return false;
     }
-    const lately = giftsLately(game, player, cityState);
+    const lately = (0, exports.giftsLately)(game, player, cityState);
     treasury.subtract(gold);
     (_a = (0, exports.goldTreasury)(game, cityState)) === null || _a === void 0 ? void 0 : _a.add(gold);
     game
