@@ -7,22 +7,22 @@ import Player from '@civ-clone/core-player/Player';
  *  as it stays the ally while another only draws level.
  */
 export declare class CityStateAffairs extends DataObject {
-  private _ally;
-  private _cityState;
-  private _type;
-  constructor(cityState: Player);
-  ally(): Player | null;
-  cityState(): Player;
-  setAlly(ally: Player | null): void;
-  setType(type: CityStateTypeClass): void;
-  type(): CityStateTypeClass | null;
+    private _ally;
+    private _cityState;
+    private _type;
+    constructor(cityState: Player);
+    ally(): Player | null;
+    cityState(): Player;
+    setAlly(ally: Player | null): void;
+    setType(type: CityStateTypeClass): void;
+    type(): CityStateTypeClass | null;
 }
 export declare class CityStateAffairsRegistry extends EntityRegistry<CityStateAffairs> {
-  constructor();
-  byCityState(cityState: Player): CityStateAffairs | null;
-  /** `cityState`'s, made the first time it's asked for. */
-  forCityState(cityState: Player): CityStateAffairs;
+    constructor();
+    byCityState(cityState: Player): CityStateAffairs | null;
+    /** `cityState`'s, made the first time it's asked for. */
+    forCityState(cityState: Player): CityStateAffairs;
 }
 /** Each city state's type and ally, saved with the game. */
-export declare const cityStateAffairs: import('@civ-clone/core-game/Extension').Extension<CityStateAffairsRegistry>;
+export declare const cityStateAffairs: import("@civ-clone/core-game/Extension").Extension<CityStateAffairsRegistry>;
 export default CityStateAffairs;

@@ -155,7 +155,7 @@ const giftsFor = (game, player, cityState) => {
     }
     const lately = (0, exports.giftsLately)(game, player, cityState), room = (0, exports.influenceNumber)(game, 'most', player, cityState) -
         (0, exports.influenceOf)(game, player, cityState);
-    return [
+    return ([
         ...new Set(game.rules.process(GiftsOffered_1.default, player, cityState).flat()),
     ]
         .sort((a, b) => a - b)
@@ -166,7 +166,7 @@ const giftsFor = (game, player, cityState) => {
             .reduce((total, value) => total + value, 0))),
     }))
         // Nor a dearer one that would bring no more than a cheaper.
-        .filter(({ worth }, index, gifts) => { var _a, _b; return worth > ((_b = (_a = gifts[index - 1]) === null || _a === void 0 ? void 0 : _a.worth) !== null && _b !== void 0 ? _b : 0); });
+        .filter(({ worth }, index, gifts) => { var _a, _b; return worth > ((_b = (_a = gifts[index - 1]) === null || _a === void 0 ? void 0 : _a.worth) !== null && _b !== void 0 ? _b : 0); }));
 };
 exports.giftsFor = giftsFor;
 /** `player`'s treasury of gold, if they have one. */

@@ -5,9 +5,9 @@ import PlayerAction from '@civ-clone/core-player/PlayerAction';
  *  says. Not mandatory, so a computer player isn't held up by it; its strategies send its gifts.
  */
 export declare class GiveGift extends PlayerAction<null> {
-  constructor(player: Player);
+    constructor(player: Player);
 }
 /** A player can ask a city state they went to war with for peace. Which, whoever takes it says. */
 export declare class MakePeace extends PlayerAction<null> {
-  constructor(player: Player);
+    constructor(player: Player);
 }
