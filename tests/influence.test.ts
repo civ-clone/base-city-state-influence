@@ -214,14 +214,16 @@ describe('Influence', (): void => {
   it('should be lost by a turn on its land, but not by its friends or in a war', async (): Promise<void> => {
     const { free, game, held, meet, other, second } = await start(),
       on = new Set<Player>([free]),
+      told: unknown[][] = [],
       turn = (): number => {
         game.rules.process(TurnStart, free);
 
         return influenceOf(game, free, held);
       };
 
-    meet(free, held);
-    meet(free, second);
+    game.engine.on('city-state:on-land', (...args: unknown[]) => {
+      told.push(args);
+    });
     game.rules.register(
       new OnLand(
         new Effect(
@@ -231,6 +233,11 @@ describe('Influence', (): void => {
       )
     );
 
+    // Not before they've met.
+    expect(turn()).equal(0);
+    meet(free, held);
+    meet(free, second);
+
     addInfluence(game, free, held, 31);
     expect(cityStateReport(game, free)[0]).to.include({
       landCost: 0,
@@ -238,7 +245,10 @@ describe('Influence', (): void => {
       onLand: true,
     });
     // It fades by one a turn, and they're friends as each of the first two ends.
-    expect([turn(), turn(), turn()]).eql([30, 29, 26]);
+    expect([turn(), told.length]).eql([30, 0]);
+    // Told as they're friends no longer, before it costs anything, and not again so soon.
+    expect([turn(), told]).eql([29, [[free, held, 2]]]);
+    expect([turn(), told.length]).eql([26, 1]);
     expect(cityStateReport(game, free)[0]).to.include({ landCost: 2 });
     expect(influenceOf(game, free, second)).equal(0);
     expect(influenceOf(game, other, held)).equal(0);

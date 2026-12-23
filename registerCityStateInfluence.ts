@@ -4,6 +4,8 @@ import {
   cityStateFell,
   driftInfluence,
   dropDefeated,
+  isOnLand,
+  tellOfLand,
   haveMet,
   mayGive,
   seeksInfluence,
@@ -52,6 +54,8 @@ const registered: WeakSet<Game> = new WeakSet();
  *   settled. That is after everything else that happens as a turn starts, so what those cities make then is by what was
  *   settled the turn before;
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
+ * - a player whose units are on a city state's land as their turn starts is told what that costs (`tellOfLand`), as a rule
+ *   set has them told as they get there;
  * - a player who meets a city state is told of by the engine's event `city-state:met`;
  * - a player can send gifts, and ask for peace, while there is a city state to take them.
  *
@@ -97,6 +101,10 @@ export const registerCityStateInfluence = (game: Game): void => {
         // By how they stood as the turn ended, so before it fades.
         chargeForLand(game, player);
         driftInfluence(game, player);
+        // Its land may have grown around them, or they may be its friends no longer.
+        standingCityStates(game)
+          .filter((cityState) => isOnLand(game, player, cityState))
+          .forEach((cityState) => tellOfLand(game, player, cityState));
         settleBonuses(game, player);
       })
     ),

@@ -205,7 +205,7 @@ export const isOnLand = (
 
 /**
  * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
- *  ally, who come and go freely, nor in a war, which has cost them already.
+ *  ally, who come and go freely, nor in a war, which has cost them already, nor before they've met.
  */
 export const landCost = (
   game: Game,
@@ -213,10 +213,42 @@ export const landCost = (
   cityState: Player
 ): number =>
   !seeksInfluence(game, player) ||
+  !haveMet(game, player, cityState) ||
   atWarWith(game, player, cityState) ||
   standingWith(game, player, cityState) !== 'none'
     ? 0
     : Math.max(0, influenceNumber(game, 'on-land', player, cityState));
+
+/** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
+export const TOLD_FOR = 10;
+
+// When each player was last told, by city state.
+const toldOfLand: WeakMap<Player, WeakMap<Player, number>> = new WeakMap();
+
+/**
+ * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
+ *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ */
+export const tellOfLand = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): void => {
+  const last = toldOfLand.get(player)?.get(cityState),
+    turn = game.turn.value(),
+    cost = landCost(game, player, cityState);
+
+  if (cost === 0 || (last !== undefined && turn - last < TOLD_FOR)) {
+    return;
+  }
+
+  if (!toldOfLand.has(player)) {
+    toldOfLand.set(player, new WeakMap());
+  }
+
+  toldOfLand.get(player)!.set(cityState, turn);
+  game.engine.emit('city-state:on-land', player, cityState, cost);
+};
 
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they

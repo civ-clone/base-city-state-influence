@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
+exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.tellOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
@@ -124,14 +124,36 @@ const isOnLand = (game, player, cityState) => game.rules
 exports.isOnLand = isOnLand;
 /**
  * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
- *  ally, who come and go freely, nor in a war, which has cost them already.
+ *  ally, who come and go freely, nor in a war, which has cost them already, nor before they've met.
  */
 const landCost = (game, player, cityState) => !(0, exports.seeksInfluence)(game, player) ||
+    !(0, exports.haveMet)(game, player, cityState) ||
     (0, exports.atWarWith)(game, player, cityState) ||
     (0, exports.standingWith)(game, player, cityState) !== 'none'
     ? 0
     : Math.max(0, (0, exports.influenceNumber)(game, 'on-land', player, cityState));
 exports.landCost = landCost;
+/** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
+exports.TOLD_FOR = 10;
+// When each player was last told, by city state.
+const toldOfLand = new WeakMap();
+/**
+ * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
+ *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ */
+const tellOfLand = (game, player, cityState) => {
+    var _a;
+    const last = (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.get(cityState), turn = game.turn.value(), cost = (0, exports.landCost)(game, player, cityState);
+    if (cost === 0 || (last !== undefined && turn - last < exports.TOLD_FOR)) {
+        return;
+    }
+    if (!toldOfLand.has(player)) {
+        toldOfLand.set(player, new WeakMap());
+    }
+    toldOfLand.get(player).set(cityState, turn);
+    game.engine.emit('city-state:on-land', player, cityState, cost);
+};
+exports.tellOfLand = tellOfLand;
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
  *  have there. It takes them no lower than going to war would (`wronged`).

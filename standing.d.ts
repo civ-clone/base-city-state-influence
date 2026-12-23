@@ -72,13 +72,24 @@ export declare const isOnLand: (
 ) => boolean;
 /**
  * The influence a turn that ends with `player`'s units on `cityState`'s land costs them: nothing for its friends and its
- *  ally, who come and go freely, nor in a war, which has cost them already.
+ *  ally, who come and go freely, nor in a war, which has cost them already, nor before they've met.
  */
 export declare const landCost: (
   game: Game,
   player: Player,
   cityState: Player
 ) => number;
+/** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
+export declare const TOLD_FOR = 10;
+/**
+ * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
+ *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
+ */
+export declare const tellOfLand: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => void;
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
  *  have there. It takes them no lower than going to war would (`wronged`).
