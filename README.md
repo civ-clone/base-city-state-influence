@@ -19,7 +19,7 @@ gives them as rules.
   `InfluenceNumber` (what a friend and an ally need, the drift and so on), `GiftsOffered`, `GiftWorth` and `BonusGrowth`.
 - **Events.** `city-state:met` (the player, the city state) and `city-state:standing-changed` (the player, the city state,
   their standing now and before, and its ally), and `city-state:on-land` (the player, the city state, what each turn there
-  costs), which a rule set asks for with `tellOfLand` as a unit gets there.
+  costs), which a rule set asks for with `tellOfLand` as a unit gets there. No one pays before they've been told.
 - `cityStateReport(game, player)` is what a player may be told of each they've met, as plain data.
 
 ## Adding a type

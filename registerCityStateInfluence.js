@@ -37,8 +37,8 @@ const registered = new WeakSet();
  *   settled. That is after everything else that happens as a turn starts, so what those cities make then is by what was
  *   settled the turn before;
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
- * - a player whose units are on a city state's land as their turn starts is told what that costs (`tellOfLand`), as a rule
- *   set has them told as they get there;
+ * - a player whose units are on a city state's land as their turn starts is told what that costs, before it costs
+ *   them anything (`reviewLand`), if a rule set hasn't had them told as they got there (`tellOfLand`);
  * - a player who meets a city state is told of by the engine's event `city-state:met`;
  * - a player can send gifts, and ask for peace, while there is a city state to take them.
  *
@@ -62,10 +62,7 @@ const registerCityStateInfluence = (game) => {
         // By how they stood as the turn ended, so before it fades.
         (0, standing_1.chargeForLand)(game, player);
         (0, standing_1.driftInfluence)(game, player);
-        // Its land may have grown around them, or they may be its friends no longer.
-        (0, standing_1.standingCityStates)(game)
-            .filter((cityState) => (0, standing_1.isOnLand)(game, player, cityState))
-            .forEach((cityState) => (0, standing_1.tellOfLand)(game, player, cityState));
+        (0, standing_1.reviewLand)(game, player);
         (0, bonuses_1.settleBonuses)(game, player);
     })), new Lost_1.default(exports.influenceRuleIds.fell, hasAny(), new Criterion_1.default((city, loser) => (0, cityStateOf_1.isCityState)(game, loser)), new Effect_1.default((city, loser, by) => (0, standing_1.cityStateFell)(game, loser, by))), new Created_1.default(exports.influenceRuleIds.met, hasAny(), new Criterion_1.default((interaction) => interaction instanceof Contact_1.default), new Effect_1.default((interaction) => {
         const players = interaction.players(), cityState = players.find((player) => (0, cityStateOf_1.isCityState)(game, player)), player = players.find((player) => (0, standing_1.seeksInfluence)(game, player));

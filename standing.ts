@@ -222,8 +222,12 @@ export const landCost = (
 /** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
 export const TOLD_FOR = 10;
 
-// When each player was last told, by city state.
+// When each player was last told, by city state. Not saved: they're told again in a game that's loaded.
 const toldOfLand: WeakMap<Player, WeakMap<Player, number>> = new WeakMap();
+
+/** Whether `player` has been told what `cityState`'s land costs them, since it last cost them nothing. */
+export const knowsOfLand = (player: Player, cityState: Player): boolean =>
+  toldOfLand.get(player)?.has(cityState) ?? false;
 
 /**
  * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
@@ -251,8 +255,24 @@ export const tellOfLand = (
 };
 
 /**
+ * As `player`'s turn starts, tells them of each city state whose land they have come to pay for without a move: they've
+ *  met, or made peace, or are friends no longer, or its land has grown around their units.
+ */
+export const reviewLand = (game: Game, player: Player): void =>
+  standingCityStates(game).forEach((cityState): void => {
+    if (landCost(game, player, cityState) === 0) {
+      toldOfLand.get(player)?.delete(cityState);
+    } else if (
+      !knowsOfLand(player, cityState) &&
+      isOnLand(game, player, cityState)
+    ) {
+      tellOfLand(game, player, cityState);
+    }
+  });
+
+/**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
- *  have there. It takes them no lower than going to war would (`wronged`).
+ *  have there, once they've been told. It takes them no lower than going to war would (`wronged`).
  */
 export const chargeForLand = (game: Game, player: Player): void =>
   standingCityStates(game).forEach((cityState): void => {
@@ -263,7 +283,12 @@ export const chargeForLand = (game: Game, player: Player): void =>
         influenceNumber(game, 'wronged', player, cityState)
       );
 
-    if (cost > 0 && value > least && isOnLand(game, player, cityState)) {
+    if (
+      cost > 0 &&
+      value > least &&
+      knowsOfLand(player, cityState) &&
+      isOnLand(game, player, cityState)
+    ) {
       addInfluence(
         game,
         player,

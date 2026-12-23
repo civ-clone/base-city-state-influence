@@ -253,6 +253,12 @@ describe('Influence', (): void => {
     expect(influenceOf(game, free, second)).equal(0);
     expect(influenceOf(game, other, held)).equal(0);
 
+    // Told again if they've been friends since, and not charged until they are.
+    addInfluence(game, free, held, 5);
+    expect([turn(), told.length]).eql([30, 1]);
+    expect([turn(), told.length]).eql([29, 2]);
+    expect(turn()).equal(26);
+
     on.clear();
     expect(turn()).equal(25);
     expect(cityStateReport(game, free)[0]).to.include({ onLand: false });

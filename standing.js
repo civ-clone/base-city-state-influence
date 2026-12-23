@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.tellOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
+exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.reviewLand = exports.tellOfLand = exports.knowsOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
@@ -135,8 +135,11 @@ const landCost = (game, player, cityState) => !(0, exports.seeksInfluence)(game,
 exports.landCost = landCost;
 /** How many turns pass before a player whose units come and go is told again what a city state's land costs. */
 exports.TOLD_FOR = 10;
-// When each player was last told, by city state.
+// When each player was last told, by city state. Not saved: they're told again in a game that's loaded.
 const toldOfLand = new WeakMap();
+/** Whether `player` has been told what `cityState`'s land costs them, since it last cost them nothing. */
+const knowsOfLand = (player, cityState) => { var _a, _b; return (_b = (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.has(cityState)) !== null && _b !== void 0 ? _b : false; };
+exports.knowsOfLand = knowsOfLand;
 /**
  * `player` has units on `cityState`'s land: where that costs them anything, and they haven't been told lately, the engine's
  *  event `city-state:on-land` tells them (the player, the city state, what each turn costs).
@@ -155,12 +158,30 @@ const tellOfLand = (game, player, cityState) => {
 };
 exports.tellOfLand = tellOfLand;
 /**
+ * As `player`'s turn starts, tells them of each city state whose land they have come to pay for without a move: they've
+ *  met, or made peace, or are friends no longer, or its land has grown around their units.
+ */
+const reviewLand = (game, player) => (0, exports.standingCityStates)(game).forEach((cityState) => {
+    var _a;
+    if ((0, exports.landCost)(game, player, cityState) === 0) {
+        (_a = toldOfLand.get(player)) === null || _a === void 0 ? void 0 : _a.delete(cityState);
+    }
+    else if (!(0, exports.knowsOfLand)(player, cityState) &&
+        (0, exports.isOnLand)(game, player, cityState)) {
+        (0, exports.tellOfLand)(game, player, cityState);
+    }
+});
+exports.reviewLand = reviewLand;
+/**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
- *  have there. It takes them no lower than going to war would (`wronged`).
+ *  have there, once they've been told. It takes them no lower than going to war would (`wronged`).
  */
 const chargeForLand = (game, player) => (0, exports.standingCityStates)(game).forEach((cityState) => {
     const cost = (0, exports.landCost)(game, player, cityState), value = (0, exports.influenceOf)(game, player, cityState), least = Math.min(value, (0, exports.influenceNumber)(game, 'wronged', player, cityState));
-    if (cost > 0 && value > least && (0, exports.isOnLand)(game, player, cityState)) {
+    if (cost > 0 &&
+        value > least &&
+        (0, exports.knowsOfLand)(player, cityState) &&
+        (0, exports.isOnLand)(game, player, cityState)) {
         (0, exports.addInfluence)(game, player, cityState, Math.max(least, value - cost) - value);
     }
 });
