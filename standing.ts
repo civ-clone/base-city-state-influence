@@ -289,7 +289,7 @@ export const reviewLand = (game: Game, player: Player): void =>
 
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
- *  have there, once they've been told. It takes them no lower than going to war would (`wronged`).
+ *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
  */
 export const chargeForLand = (game: Game, player: Player): void =>
   standingCityStates(game).forEach((cityState): void => {
@@ -297,7 +297,7 @@ export const chargeForLand = (game: Game, player: Player): void =>
       value = influenceOf(game, player, cityState),
       least = Math.min(
         value,
-        influenceNumber(game, 'wronged', player, cityState)
+        influenceNumber(game, 'on-land-least', player, cityState)
       );
 
     if (

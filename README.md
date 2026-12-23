@@ -10,7 +10,7 @@ gives them as rules.
   tie the present ally stays.
 - **Gifts.** `giveGift(game, player, cityState, gold)` spends gold on a city state they've met and are at peace with.
 - **Land.** A rule set or an add-on says whose units are on a city state's land (`OnLand`). Each turn that ends so costs
-  `on-land` influence, unless they're its friend or at war with it. With no such rule, no one pays.
+  `on-land` influence, down to `on-land-least`, unless they're its friend or at war with it. With no such rule, no one pays.
 - **War.** A rule set says what peace is (`AtPeace`), calls `wrong(game, player, cityState)` when a player attacks one
   and `fought` for each battle after that, and makes the peace when one agrees to it (`PeaceMade`). It calls `endWar` for a
   peace made any other way. `makePeace` asks for it, once they've stopped fighting for

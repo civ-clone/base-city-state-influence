@@ -69,6 +69,7 @@ const numbers: Record<InfluenceNumberName, number> = {
   'wronged-others': 10,
   'peace-after': 10,
   'on-land': 2,
+  'on-land-least': -10,
 };
 
 let growth = 0;
@@ -272,14 +273,16 @@ describe('Influence', (): void => {
     expect([turn(), told.length]).eql([24, 3]);
     expect([turn(), told.length]).eql([21, 3]);
 
-    addInfluence(game, free, held, -80);
-    // Down to what going to war costs, then no lower.
-    expect([turn(), turn()]).eql([-59, -59]);
+    addInfluence(game, free, held, -30);
+    expect(influenceOf(game, free, held)).equal(-9);
+    // No lower than a trespasser's, then a turn's drift back.
+    expect([turn(), turn()]).eql([-9, -9]);
+    // Lower for another reason, it stays as it was.
     addInfluence(game, free, held, -21);
-    expect(turn()).equal(-79);
+    expect(turn()).equal(-29);
 
     wrong(game, free, held);
-    expect(turn()).equal(-78);
+    expect(turn()).equal(-59);
   });
 
   it('should be bought with gifts that are worth less soon after another', async (): Promise<void> => {

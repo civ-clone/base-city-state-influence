@@ -103,7 +103,7 @@ export declare const tellOfLand: (
 export declare const reviewLand: (game: Game, player: Player) => void;
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
- *  have there, once they've been told. It takes them no lower than going to war would (`wronged`).
+ *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
  */
 export declare const chargeForLand: (game: Game, player: Player) => void;
 /** Moves the influence `player` has with every city state a turn back towards 0. */
