@@ -246,7 +246,10 @@ export const giftsLately = (
 /** A gift of gold a player can send, and the influence it would bring them now. */
 export type Gift = { gold: number; worth: number };
 
-/** The gifts `player` can send `cityState`, whether or not they have the gold: none while no gift counts. */
+/**
+ * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
+ *  to the most they can have.
+ */
 export const giftsFor = (
   game: Game,
   player: Player,
@@ -256,7 +259,10 @@ export const giftsFor = (
     return [];
   }
 
-  const lately = giftsLately(game, player, cityState);
+  const lately = giftsLately(game, player, cityState),
+    room =
+      influenceNumber(game, 'most', player, cityState) -
+      influenceOf(game, player, cityState);
 
   return [
     ...new Set<number>(
@@ -266,12 +272,16 @@ export const giftsFor = (
     .sort((a, b) => a - b)
     .map((gold) => ({
       gold,
-      worth: Math.floor(
-        game.rules
-          .process(GiftWorth, gold, lately, player, cityState)
-          .reduce((total: number, value: number) => total + value, 0)
+      worth: Math.min(
+        room,
+        Math.floor(
+          game.rules
+            .process(GiftWorth, gold, lately, player, cityState)
+            .reduce((total: number, value: number) => total + value, 0)
+        )
       ),
-    }));
+    }))
+    .filter(({ worth }) => worth > 0);
 };
 
 /** `player`'s treasury of gold, if they have one. */
@@ -284,8 +294,8 @@ export const goldTreasury = (
     .find((treasury) => treasury.yield() === Gold) ?? null;
 
 /**
- * `player` sends `cityState` a gift of `gold`, which goes to its treasury, for the influence it's worth: `worth`, if
- *  that's given (what the player was shown). Whether it was sent.
+ * `player` sends `cityState` a gift of `gold` for the influence it's worth: `worth`, if that's given (what the player was
+ *  shown). Whether it was sent. The gold is spent: in the city state's treasury, a trade could have it back.
  */
 export const giveGift = (
   game: Game,
@@ -311,7 +321,6 @@ export const giveGift = (
   const lately = giftsLately(game, player, cityState);
 
   treasury.subtract(gold);
-  goldTreasury(game, cityState)?.add(gold);
   game
     .extension(influences)
     .forPair(player, cityState)
@@ -336,24 +345,52 @@ const loseWithOthers = (game: Game, player: Player, cityState: Player): void =>
       )
     );
 
+// City states that have lost their city, each with whoever every other one has already been told took it.
+const fallen: WeakMap<Player, Set<Player>> = new WeakMap();
+
+const tellOthers = (game: Game, player: Player, cityState: Player): void => {
+  const told = fallen.get(cityState);
+
+  if (told?.has(player)) {
+    return;
+  }
+
+  told?.add(player);
+  loseWithOthers(game, player, cityState);
+};
+
+/** `player` has fought `cityState`: in a war they began, that puts off its peace (`peace-after`). Nothing else changes. */
+export const fought = (game: Game, player: Player, cityState: Player): void => {
+  const influence = game.extension(influences).between(player, cityState);
+
+  if (influence !== null && influence.warTurn() !== null) {
+    influence.setWarTurn(game.turn.value());
+  }
+};
+
 /**
  * `player` has gone to war with `cityState`: attacked it, or broken its peace, however the rule set has them do it. Their
- *  influence with it falls, and with every other city state they've met; in a war already begun, it's only noted that
- *  they fought on this turn, as it makes no peace until they've stopped (`peace-after`).
+ *  influence with it falls, and with every other city state they've met. In a war already begun, they've only fought on
+ *  (`fought`). One that fell to the attack that broke its peace has no more to do with them, but the others still know.
  */
 export const wrong = (game: Game, player: Player, cityState: Player): void => {
   if (!isCityState(game, cityState) || !seeksInfluence(game, player)) {
     return;
   }
 
-  const influence = game.extension(influences).forPair(player, cityState),
-    isNew = influence.warTurn() === null;
-
-  if (!isNew) {
-    influence.setWarTurn(game.turn.value());
+  if (atWarWith(game, player, cityState)) {
+    fought(game, player, cityState);
 
     return;
   }
+
+  if (fallen.has(cityState)) {
+    tellOthers(game, player, cityState);
+
+    return;
+  }
+
+  const influence = game.extension(influences).forPair(player, cityState);
 
   changeAffairs(game, cityState, (): void => {
     influence.setWarTurn(game.turn.value());
@@ -386,6 +423,15 @@ export const turnsToPeace = (
       );
 };
 
+/** The war `player` began with `cityState` is over, however that came about. */
+export const endWar = (game: Game, player: Player, cityState: Player): void => {
+  if (atWarWith(game, player, cityState)) {
+    changeAffairs(game, cityState, () =>
+      game.extension(influences).forPair(player, cityState).setWarTurn(null)
+    );
+  }
+};
+
 /** `player` asks `cityState` to end the war they began. Whether it did (`turnsToPeace`). */
 export const makePeace = (
   game: Game,
@@ -396,9 +442,7 @@ export const makePeace = (
     return false;
   }
 
-  changeAffairs(game, cityState, () =>
-    game.extension(influences).forPair(player, cityState).setWarTurn(null)
-  );
+  endWar(game, player, cityState);
   game.rules.process(PeaceMade, player, cityState);
 
   return true;
@@ -430,18 +474,23 @@ export const cityStateFell = (
   const wasAtWar = player !== null && atWarWith(game, player, cityState);
 
   drop(game, game.extension(influences).byCityState(cityState));
+  fallen.set(cityState, new Set(wasAtWar ? [player!] : []));
 
-  if (player !== null && !wasAtWar && seeksInfluence(game, player)) {
-    loseWithOthers(game, player, cityState);
+  if (player !== null && seeksInfluence(game, player)) {
+    tellOthers(game, player, cityState);
   }
 };
 
-/** Ends the influence of players who are out of the game. */
+/** Ends the influence of players who are out of the game, and with city states that are. */
 export const dropDefeated = (game: Game): void =>
   drop(
     game,
     game
       .extension(influences)
       .entries()
-      .filter((influence) => !game.players.includes(influence.player()))
+      .filter(
+        (influence) =>
+          !game.players.includes(influence.player()) ||
+          !game.players.includes(influence.cityState())
+      )
   );

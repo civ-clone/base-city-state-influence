@@ -83,7 +83,10 @@ export type Gift = {
   gold: number;
   worth: number;
 };
-/** The gifts `player` can send `cityState`, whether or not they have the gold: none while no gift counts. */
+/**
+ * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
+ *  to the most they can have.
+ */
 export declare const giftsFor: (
   game: Game,
   player: Player,
@@ -95,8 +98,8 @@ export declare const goldTreasury: (
   player: Player
 ) => PlayerTreasury | null;
 /**
- * `player` sends `cityState` a gift of `gold`, which goes to its treasury, for the influence it's worth: `worth`, if
- *  that's given (what the player was shown). Whether it was sent.
+ * `player` sends `cityState` a gift of `gold` for the influence it's worth: `worth`, if that's given (what the player was
+ *  shown). Whether it was sent. The gold is spent: in the city state's treasury, a trade could have it back.
  */
 export declare const giveGift: (
   game: Game,
@@ -105,10 +108,16 @@ export declare const giveGift: (
   gold: number,
   worth?: number | null
 ) => boolean;
+/** `player` has fought `cityState`: in a war they began, that puts off its peace (`peace-after`). Nothing else changes. */
+export declare const fought: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => void;
 /**
  * `player` has gone to war with `cityState`: attacked it, or broken its peace, however the rule set has them do it. Their
- *  influence with it falls, and with every other city state they've met; in a war already begun, it's only noted that
- *  they fought on this turn, as it makes no peace until they've stopped (`peace-after`).
+ *  influence with it falls, and with every other city state they've met. In a war already begun, they've only fought on
+ *  (`fought`). One that fell to the attack that broke its peace has no more to do with them, but the others still know.
  */
 export declare const wrong: (
   game: Game,
@@ -121,6 +130,12 @@ export declare const turnsToPeace: (
   player: Player,
   cityState: Player
 ) => number | null;
+/** The war `player` began with `cityState` is over, however that came about. */
+export declare const endWar: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => void;
 /** `player` asks `cityState` to end the war they began. Whether it did (`turnsToPeace`). */
 export declare const makePeace: (
   game: Game,
@@ -136,5 +151,5 @@ export declare const cityStateFell: (
   cityState: Player,
   player: Player | null
 ) => void;
-/** Ends the influence of players who are out of the game. */
+/** Ends the influence of players who are out of the game, and with city states that are. */
 export declare const dropDefeated: (game: Game) => void;

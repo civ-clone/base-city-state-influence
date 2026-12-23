@@ -28,7 +28,7 @@ export type YieldBonus = {
 export declare const forgetBonuses: (game: Game, player: Player) => void;
 /**
  * As `forgetBonuses`, and so is which of their cities get it. Those are kept for a turn, so that a bonus doesn't move, and
- *  set off disorder, part-way through one.
+ *  set off disorder, part-way through one, unless one of the cities is lost, or the game is loaded.
  */
 export declare const settleBonuses: (game: Game, player: Player) => void;
 /** What a type gives in this game (`yieldBonus`), as registered: nothing for one whose effect isn't a yield. */

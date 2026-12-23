@@ -27,7 +27,7 @@ const forgetBonuses = (game, player) => {
 exports.forgetBonuses = forgetBonuses;
 /**
  * As `forgetBonuses`, and so is which of their cities get it. Those are kept for a turn, so that a bonus doesn't move, and
- *  set off disorder, part-way through one.
+ *  set off disorder, part-way through one, unless one of the cities is lost, or the game is loaded.
  */
 const settleBonuses = (game, player) => {
     (0, exports.forgetBonuses)(game, player);
@@ -37,7 +37,8 @@ exports.settleBonuses = settleBonuses;
 const settledFor = (game, player) => {
     var _a, _b;
     const { settled } = bonusesIn(game), known = settled.get(player);
-    if (known !== undefined) {
+    if (known !== undefined &&
+        known.largest.every((city) => !city.destroyed() && city.player() === player)) {
         return known;
     }
     const size = (city) => { var _a, _b; return (_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 0; }, largest = game.cities

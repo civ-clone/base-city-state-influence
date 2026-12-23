@@ -3,6 +3,7 @@ import {
   addInfluence,
   atPeaceWith,
   driftInfluence,
+  fought,
   giftsFor,
   giveGift,
   goldTreasury,
@@ -226,7 +227,8 @@ describe('Influence', (): void => {
     expect(giveGift(game, free, held, 60)).false;
     expect(giveGift(game, free, held, 200, 47)).false;
     expect(giveGift(game, free, held, 200, 48)).true;
-    expect([mine.value(), theirs.value()]).eql([300, 200]);
+    // Spent, or a trade could have it back.
+    expect([mine.value(), theirs.value()]).eql([300, 0]);
     expect(influenceOf(game, free, held)).equal(48);
 
     turns(game, 9);
@@ -239,6 +241,23 @@ describe('Influence', (): void => {
     mine.set(49);
     expect(giveGift(game, free, held, 50)).false;
     expect(mine.value()).equal(49);
+  });
+
+  it('should be sold for no more than there’s room for', async (): Promise<void> => {
+    const { free, game, held, meet } = await start();
+
+    goldTreasury(game, free)!.set(500);
+    meet(free, held);
+    addInfluence(game, free, held, 80);
+
+    expect(giftsFor(game, free, held)).eql([
+      { gold: 50, worth: 11 },
+      { gold: 200, worth: 20 },
+    ]);
+    addInfluence(game, free, held, 20);
+    expect(giftsFor(game, free, held)).eql([]);
+    expect(giveGift(game, free, held, 200)).false;
+    expect(goldTreasury(game, free)!.value()).equal(500);
   });
 
   it('should not be had by a city state, nor bought without peace', async (): Promise<void> => {
@@ -299,6 +318,34 @@ describe('Influence', (): void => {
     expect(influenceOf(game, other, second)).equal(0);
   });
 
+  it('should be lost once by a city state’s end, by war or by a sneak attack', async (): Promise<void> => {
+    // At war already, its city is destroyed, and then the battle is noted.
+    const { free, game, held, meet, second } = await start();
+
+    meet(free, second);
+    wrong(game, free, held);
+    game.cities.getByPlayer(held)[0].destroy(null);
+    fought(game, free, held);
+    expect(influenceOf(game, free, second)).equal(-10);
+    expect(game.extension(influences).byCityState(held)).eql([]);
+
+    // At peace, its city is destroyed or taken, and then the peace is found broken.
+    for (const lose of [
+      (city: City): void => city.destroy(null),
+      (city: City, by: Player): void => city.capture(by),
+    ]) {
+      const sneak = await start(),
+        [city] = sneak.game.cities.getByPlayer(sneak.held);
+
+      sneak.meet(sneak.free, sneak.second);
+      lose(city, sneak.free);
+      wrong(sneak.game, sneak.free, sneak.held);
+      wrong(sneak.game, sneak.free, sneak.held);
+      expect(influenceOf(sneak.game, sneak.free, sneak.second)).equal(-10);
+      expect(sneak.game.extension(influences).byCityState(sneak.held)).eql([]);
+    }
+  });
+
   it('should end when its city is taken, and when a player is defeated', async (): Promise<void> => {
     const { free, game, held, meet, other, second } = await start();
 
@@ -317,6 +364,11 @@ describe('Influence', (): void => {
 
     expect(allyOf(game, second)).equal(null);
     expect(influenceOf(game, other, second)).equal(0);
+
+    addInfluence(game, free, second, 20);
+    game.players.unregister(second);
+    game.rules.process(TurnStart, free);
+    expect(game.extension(influences).byCityState(second)).eql([]);
   });
 });
 
@@ -376,6 +428,19 @@ describe('A city state’s type', (): void => {
     growth = 4;
     game.rules.process(TurnStart, free);
     expect(research(small)).equal(6 + 25);
+  });
+
+  it('should go to the largest city as soon as the capital is lost', async (): Promise<void> => {
+    const { found, free, game, held } = await start(),
+      research = (city: City): number => reduceYield(city.yields(), Research);
+
+    const first = found(free, 3, 3, 5),
+      next = found(free, 5, 5, 2);
+
+    addInfluence(game, free, held, 30);
+    expect([first, next].map(research)).eql([2, 0]);
+    first.capture(held);
+    expect(research(next)).equal(2);
   });
 
   it('should give one in the largest cities, more of them for the ally, and two add up', async (): Promise<void> => {
