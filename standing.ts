@@ -248,7 +248,7 @@ export type Gift = { gold: number; worth: number };
 
 /**
  * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
- *  to the most they can have.
+ *  to the most they can have, and more than a cheaper one does.
  */
 export const giftsFor = (
   game: Game,
@@ -264,24 +264,29 @@ export const giftsFor = (
       influenceNumber(game, 'most', player, cityState) -
       influenceOf(game, player, cityState);
 
-  return [
-    ...new Set<number>(
-      game.rules.process(GiftsOffered, player, cityState).flat()
-    ),
-  ]
-    .sort((a, b) => a - b)
-    .map((gold) => ({
-      gold,
-      worth: Math.min(
-        room,
-        Math.floor(
-          game.rules
-            .process(GiftWorth, gold, lately, player, cityState)
-            .reduce((total: number, value: number) => total + value, 0)
-        )
+  return (
+    [
+      ...new Set<number>(
+        game.rules.process(GiftsOffered, player, cityState).flat()
       ),
-    }))
-    .filter(({ worth }) => worth > 0);
+    ]
+      .sort((a, b) => a - b)
+      .map((gold) => ({
+        gold,
+        worth: Math.min(
+          room,
+          Math.floor(
+            game.rules
+              .process(GiftWorth, gold, lately, player, cityState)
+              .reduce((total: number, value: number) => total + value, 0)
+          )
+        ),
+      }))
+      // Nor a dearer one that would bring no more than a cheaper.
+      .filter(
+        ({ worth }, index, gifts) => worth > (gifts[index - 1]?.worth ?? 0)
+      )
+  );
 };
 
 /** `player`'s treasury of gold, if they have one. */

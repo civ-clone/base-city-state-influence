@@ -147,7 +147,7 @@ const giftsLately = (game, player, cityState) => {
 exports.giftsLately = giftsLately;
 /**
  * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
- *  to the most they can have.
+ *  to the most they can have, and more than a cheaper one does.
  */
 const giftsFor = (game, player, cityState) => {
     if (!(0, exports.mayGive)(game, player, cityState)) {
@@ -165,7 +165,8 @@ const giftsFor = (game, player, cityState) => {
             .process(GiftWorth_1.default, gold, lately, player, cityState)
             .reduce((total, value) => total + value, 0))),
     }))
-        .filter(({ worth }) => worth > 0);
+        // Nor a dearer one that would bring no more than a cheaper.
+        .filter(({ worth }, index, gifts) => { var _a, _b; return worth > ((_b = (_a = gifts[index - 1]) === null || _a === void 0 ? void 0 : _a.worth) !== null && _b !== void 0 ? _b : 0); });
 };
 exports.giftsFor = giftsFor;
 /** `player`'s treasury of gold, if they have one. */

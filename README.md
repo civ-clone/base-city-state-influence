@@ -8,9 +8,10 @@ gives them as rules.
 - **Influence.** Each player who isn't a city state or the Barbarians has an influence with each city state, which drifts
   back to 0. Enough makes them its friend; the one with most, if that's enough, is its ally (`standingWith`, `allyOf`). On a
   tie the present ally stays.
-- **Gifts.** `giveGift(game, player, cityState, gold)` sends gold to a city state they've met and are at peace with.
-- **War.** A rule set says what peace is (`AtPeace`), calls `wrong(game, player, cityState)` when a player attacks one,
-  and makes the peace when one agrees to it (`PeaceMade`). `makePeace` asks for it, once they've stopped fighting for
+- **Gifts.** `giveGift(game, player, cityState, gold)` spends gold on a city state they've met and are at peace with.
+- **War.** A rule set says what peace is (`AtPeace`), calls `wrong(game, player, cityState)` when a player attacks one
+  and `fought` for each battle after that, and makes the peace when one agrees to it (`PeaceMade`). It calls `endWar` for a
+  peace made any other way. `makePeace` asks for it, once they've stopped fighting for
   `peace-after` turns.
 - **The numbers** are rules whose answers are added up, so a package can move one without taking its rule's place:
   `InfluenceNumber` (what a friend and an ally need, the drift and so on), `GiftsOffered`, `GiftWorth` and `BonusGrowth`.

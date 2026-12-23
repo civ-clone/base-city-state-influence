@@ -254,7 +254,10 @@ describe('Influence', (): void => {
       { gold: 50, worth: 11 },
       { gold: 200, worth: 20 },
     ]);
-    addInfluence(game, free, held, 20);
+    // Nor is more gold asked for the same.
+    addInfluence(game, free, held, 10);
+    expect(giftsFor(game, free, held)).eql([{ gold: 50, worth: 10 }]);
+    addInfluence(game, free, held, 10);
     expect(giftsFor(game, free, held)).eql([]);
     expect(giveGift(game, free, held, 200)).false;
     expect(goldTreasury(game, free)!.value()).equal(500);
