@@ -1,11 +1,11 @@
 import Game from '@civ-clone/core-game/Game';
 /** The ids of the rules `registerCityStateInfluence` adds. */
 export declare const influenceRuleIds: {
-    readonly actions: "base-city-state-influence:player/action/city-states";
-    readonly fell: "base-city-state-influence:city/lost/city-state-fell";
-    readonly met: "base-city-state-influence:interaction/created/met-city-state";
-    readonly spawn: "base-city-state-influence:player/spawn/deal-type";
-    readonly turn: "base-city-state-influence:player/turn-start/influence";
+  readonly actions: 'base-city-state-influence:player/action/city-states';
+  readonly fell: 'base-city-state-influence:city/lost/city-state-fell';
+  readonly met: 'base-city-state-influence:interaction/created/met-city-state';
+  readonly spawn: 'base-city-state-influence:player/spawn/deal-type';
+  readonly turn: 'base-city-state-influence:player/turn-start/influence';
 };
 /**
  * What `game` needs for its city states to have friends and allies, once however many times it is asked:

@@ -9,15 +9,21 @@ import Rule from '@civ-clone/core-rule/Rule';
  * - `wronged-others`: how much they lose with every other city state they've met;
  * - `peace-after`: how many turns must pass without a battle before a city state makes peace again.
  */
-export type InfluenceNumberName = 'friend' | 'ally' | 'most' | 'drift' | 'gift-window' | 'wronged' | 'wronged-others' | 'peace-after';
+export type InfluenceNumberName =
+  | 'friend'
+  | 'ally'
+  | 'most'
+  | 'drift'
+  | 'gift-window'
+  | 'wronged'
+  | 'wronged-others'
+  | 'peace-after';
 /**
  * One of the numbers influence works by, for a player and a city state. The answers are added up, so a package can move
  *  one without taking its rule's place: a shared religion that slows the drift, say.
  */
-export declare class InfluenceNumber extends Rule<[
-    name: InfluenceNumberName,
-    player: Player,
-    cityState: Player
-], number> {
-}
+export declare class InfluenceNumber extends Rule<
+  [name: InfluenceNumberName, player: Player, cityState: Player],
+  number
+> {}
 export default InfluenceNumber;
