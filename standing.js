@@ -6,6 +6,7 @@ const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
 const AtPeace_1 = require("./Rules/AtPeace");
 const Contact_1 = require("@civ-clone/base-diplomacy-interaction-contact/Contact");
+const GiftPrice_1 = require("./Rules/GiftPrice");
 const GiftWorth_1 = require("./Rules/GiftWorth");
 const GiftsOffered_1 = require("./Rules/GiftsOffered");
 const OnLand_1 = require("./Rules/OnLand");
@@ -230,7 +231,7 @@ const giftsLately = (game, player, cityState) => {
 exports.giftsLately = giftsLately;
 /**
  * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
- *  to the most they can have, and more than a cheaper one does.
+ *  to the most they can have, and more than a cheaper one does. Each `gold` is what `player` pays (`GiftPrice`).
  */
 const giftsFor = (game, player, cityState) => {
     if (!(0, exports.mayGive)(game, player, cityState)) {
@@ -243,7 +244,9 @@ const giftsFor = (game, player, cityState) => {
     ]
         .sort((a, b) => a - b)
         .map((gold) => ({
-        gold,
+        gold: Math.round(game.rules
+            .process(GiftPrice_1.default, gold, player, cityState)
+            .reduce((total, value) => total * value, gold)),
         worth: Math.min(room, Math.floor(game.rules
             .process(GiftWorth_1.default, gold, lately, player, cityState)
             .reduce((total, value) => total + value, 0))),
