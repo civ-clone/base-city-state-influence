@@ -476,6 +476,11 @@ const loseWithOthers = (game: Game, player: Player, cityState: Player): void =>
 // City states that have lost their city, each with whoever every other one has already been told took it.
 const fallen: WeakMap<Player, Set<Player>> = new WeakMap();
 
+/** Whether `cityState` has lost its city, or is out of the game: not one that has yet to found it. */
+export const hasFallen = (game: Game, cityState: Player): boolean =>
+  !stands(game, cityState) &&
+  (fallen.has(cityState) || !game.players.includes(cityState));
+
 const tellOthers = (game: Game, player: Player, cityState: Player): void => {
   const told = fallen.get(cityState);
 

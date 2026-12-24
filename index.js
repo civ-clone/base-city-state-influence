@@ -19,6 +19,7 @@ __exportStar(require("./CityStateType"), exports);
 __exportStar(require("./Influence"), exports);
 __exportStar(require("./PlayerActions/CityStateActions"), exports);
 __exportStar(require("./bonuses"), exports);
+__exportStar(require("./presents"), exports);
 __exportStar(require("./registerCityStateInfluence"), exports);
 __exportStar(require("./report"), exports);
 __exportStar(require("./standing"), exports);

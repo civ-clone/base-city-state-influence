@@ -150,6 +150,8 @@ export declare const giveGift: (
   gold: number,
   worth?: number | null
 ) => boolean;
+/** Whether `cityState` has lost its city, or is out of the game: not one that has yet to found it. */
+export declare const hasFallen: (game: Game, cityState: Player) => boolean;
 /** `player` has fought `cityState`: in a war they began, that puts off its peace (`peace-after`). Nothing else changes. */
 export declare const fought: (
   game: Game,

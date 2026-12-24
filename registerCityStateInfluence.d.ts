@@ -18,7 +18,8 @@ export declare const influenceRuleIds: {
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
  * - a player whose units are on a city state's land as their turn starts is told what that costs, before it costs
  *   them anything (`reviewLand`), if a rule set hasn't had them told as they got there (`tellOfLand`);
- * - a player who meets a city state is told of by the engine's event `city-state:met`;
+ * - a player who meets a city state is given what the rules say (`Rules/Present`), and is told of, with that, by the
+ *   engine's event `city-state:met`;
  * - a player can send gifts, and ask for peace, while there is a city state to take them.
  *
  * The numbers are left to rules (`InfluenceNumber`, `GiftWorth`, `GiftsOffered`, `BonusGrowth`), as is what peace is
