@@ -35,6 +35,7 @@ import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
+import GiftPrice from '../Rules/GiftPrice';
 import GiftWorth from '../Rules/GiftWorth';
 import GiftsOffered from '../Rules/GiftsOffered';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
@@ -326,6 +327,40 @@ describe('Influence', (): void => {
     mine.set(49);
     expect(giveGift(game, free, held, 50)).false;
     expect(mine.value()).equal(49);
+  });
+
+  it('should cost each player what the rules say, for the same worth', async (): Promise<void> => {
+    const { free, game, held, meet, other } = await start(),
+      mine = goldTreasury(game, free)!;
+
+    meet(free, held);
+    meet(other, held);
+    game.rules.register(
+      new GiftPrice(
+        new Criterion((_: number, player: Player) => player === free),
+        new Effect((): number => 1.6)
+      ),
+      new GiftPrice(
+        new Criterion((gold: number, player: Player) => player === free),
+        new Effect((gold: number): number => (gold === 50 ? 0.51 : 1))
+      )
+    );
+
+    // 50 × 1.6 × 0.51 is 40.8.
+    expect(giftsFor(game, free, held)).eql([
+      { gold: 41, worth: 11 },
+      { gold: 320, worth: 48 },
+    ]);
+    expect(giftsFor(game, other, held)).eql([
+      { gold: 50, worth: 11 },
+      { gold: 200, worth: 48 },
+    ]);
+
+    mine.set(330);
+    expect(giveGift(game, free, held, 200)).false;
+    expect(giveGift(game, free, held, 320, 48)).true;
+    expect(mine.value()).equal(10);
+    expect(influenceOf(game, free, held)).equal(48);
   });
 
   it('should be sold for no more than there’s room for', async (): Promise<void> => {

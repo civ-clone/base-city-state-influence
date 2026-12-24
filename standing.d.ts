@@ -127,7 +127,7 @@ export type Gift = {
 };
 /**
  * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
- *  to the most they can have, and more than a cheaper one does.
+ *  to the most they can have, and more than a cheaper one does. Each `gold` is what `player` pays (`GiftPrice`).
  */
 export declare const giftsFor: (
   game: Game,

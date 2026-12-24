@@ -9,6 +9,7 @@ gives them as rules.
   back to 0. Enough makes them its friend; the one with most, if that's enough, is its ally (`standingWith`, `allyOf`). On a
   tie the present ally stays.
 - **Gifts.** `giveGift(game, player, cityState, gold)` spends gold on a city state they've met and are at peace with.
+  `GiftPrice` rules multiply what a player pays for each, for the same worth.
 - **Presents.** What a city state gives back. A rule answers what it gives a player on an occasion (`Rules/Present`):
   gold, with `goldPresent`, or anything else, with a `kind` to name it by and a `give` that hands it over. The one occasion
   here is `met`, as they meet; a package with another calls `givePresents(game, occasion, player, cityState)`.

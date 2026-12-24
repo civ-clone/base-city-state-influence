@@ -4,6 +4,7 @@ import InfluenceNumber, { InfluenceNumberName } from './Rules/InfluenceNumber';
 import AtPeace from './Rules/AtPeace';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Game from '@civ-clone/core-game/Game';
+import GiftPrice from './Rules/GiftPrice';
 import GiftWorth from './Rules/GiftWorth';
 import GiftsOffered from './Rules/GiftsOffered';
 import OnLand from './Rules/OnLand';
@@ -371,7 +372,7 @@ export type Gift = { gold: number; worth: number };
 
 /**
  * The gifts `player` can send `cityState`, whether or not they have the gold: those that would bring them any influence, up
- *  to the most they can have, and more than a cheaper one does.
+ *  to the most they can have, and more than a cheaper one does. Each `gold` is what `player` pays (`GiftPrice`).
  */
 export const giftsFor = (
   game: Game,
@@ -395,7 +396,11 @@ export const giftsFor = (
     ]
       .sort((a, b) => a - b)
       .map((gold) => ({
-        gold,
+        gold: Math.round(
+          game.rules
+            .process(GiftPrice, gold, player, cityState)
+            .reduce((total: number, value: number) => total * value, gold)
+        ),
         worth: Math.min(
           room,
           Math.floor(
