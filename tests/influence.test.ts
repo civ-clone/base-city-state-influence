@@ -18,6 +18,13 @@ import {
 import { bonusesOf, yieldBonus } from '../bonuses';
 import { chooseType, dealTypes, typeOf } from '../types';
 import { cityStateById, cityStateReport } from '../report';
+import {
+  Occasion,
+  Present as Given,
+  givePresents,
+  goldPresent,
+  metEarlier,
+} from '../presents';
 import setUp, { Plains, Testers } from './lib/setUp';
 import AtPeace from '../Rules/AtPeace';
 import BonusGrowth from '../Rules/BonusGrowth';
@@ -37,6 +44,7 @@ import Palace from '@civ-clone/base-city-improvement-palace/Palace';
 import PeaceMade from '../Rules/PeaceMade';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import Present from '../Rules/Present';
 import Priority from '@civ-clone/core-rule/Priority';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import Yield from '@civ-clone/core-yield/Yield';
@@ -48,6 +56,7 @@ import { gameForLoad } from '@civ-clone/core-save-game/gameForLoad';
 import { hydrate } from '@civ-clone/core-save-game/hydrate';
 import { influences } from '../Influence';
 import { makeCityState } from '@civ-clone/base-city-state/cityStateOf';
+import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { registerCityStateInfluence } from '../registerCityStateInfluence';
 import { registerCityStates } from '@civ-clone/base-city-state/registerCityStates';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
@@ -617,7 +626,129 @@ describe('A player’s city states', (): void => {
     meet(held, free);
     meet(free, other);
 
-    expect(told).eql([[free, held]]);
+    expect(told.map(([...players]) => players.slice(0, 2))).eql([[free, held]]);
+  });
+});
+
+describe('What a city state gives', (): void => {
+  // 45 gold to the first to meet one, 25 to the rest, and a relic on an occasion of a package's own.
+  const generous = (game: Game): Relic[] => {
+    const relics: Relic[] = [];
+
+    game.rules.register(
+      new Present(
+        new Criterion((occasion: Occasion): boolean => occasion === 'met'),
+        new Effect((_: Occasion, player: Player, cityState: Player) =>
+          goldPresent(
+            game,
+            player,
+            metEarlier(game, player, cityState) === 0 ? 45 : 25
+          )
+        )
+      ),
+      new Present(
+        new Criterion((occasion: Occasion): boolean => occasion === 'feast'),
+        new Effect((_: Occasion, player: Player) => ({
+          kind: 'Relic',
+          amount: 1,
+          give: () => void relics.push({ player }),
+        }))
+      )
+    );
+
+    return relics;
+  };
+
+  type Relic = { player: Player };
+
+  it('should be nothing with no rule for it', async (): Promise<void> => {
+    const { free, game, held, meet } = await start();
+
+    meet(free, held);
+
+    expect(goldTreasury(game, free)!.value()).equal(0);
+    expect(givePresents(game, 'met', free, held)).eql([]);
+  });
+
+  it('should be more for the first to meet it, once each, and nothing for another city state or one that has fallen', async (): Promise<void> => {
+    const { free, game, held, meet, other, second } = await start(),
+      met: unknown[][] = [],
+      gold = (): number[] =>
+        [free, other, held, second].map((player) =>
+          goldTreasury(game, player)!.value()
+        );
+
+    generous(game);
+    game.engine.on(
+      'city-state:met',
+      (player: Player, cityState: Player, presents: Given[]) =>
+        met.push([player, cityState, presents.map(({ amount }) => amount)])
+    );
+
+    // A meeting of two city states doesn't make either's next the second.
+    meet(held, second);
+    expect(gold()).eql([0, 0, 0, 0]);
+    meet(held, free);
+    expect(gold()).eql([45, 0, 0, 0]);
+    meet(other, held);
+    expect(gold()).eql([45, 25, 0, 0]);
+    makeContact(game.interactions, free, held, game.rules, game.turn);
+    expect(gold()).eql([45, 25, 0, 0]);
+    expect(met).eql([
+      [free, held, [45]],
+      [other, held, [25]],
+    ]);
+
+    game.cities.getByPlayer(second).forEach((city) => city.destroy());
+    meet(free, second);
+    expect(gold()).eql([45, 25, 0, 0]);
+    expect(met[2]).eql([free, second, []]);
+  });
+
+  it('should be given by one that has yet to found its city', async (): Promise<void> => {
+    const { free, game, held, meet } = await start(),
+      told: string[] = [];
+
+    ['city-state:met', 'city-state:present'].forEach((event) =>
+      game.engine.on(event, () => told.push(event))
+    );
+    generous(game);
+    game.cities.unregister(...game.cities.getByPlayer(held));
+    meet(free, held);
+
+    expect(goldTreasury(game, free)!.value()).equal(45);
+    // The meeting first, then what came with it.
+    expect(told).eql(['city-state:met', 'city-state:present']);
+  });
+
+  it('should still count the first to meet it once they are out of the game', async (): Promise<void> => {
+    const { free, game, held, meet, other } = await start();
+
+    generous(game);
+    meet(free, held);
+    game.players.unregister(free);
+    meet(other, held);
+
+    expect(goldTreasury(game, other)!.value()).equal(25);
+  });
+
+  it('should be anything, on any occasion a package has, and told of', async (): Promise<void> => {
+    const { free, game, held } = await start(),
+      relics = generous(game),
+      told: unknown[][] = [];
+
+    game.engine.on(
+      'city-state:present',
+      (player: Player, cityState: Player, occasion: Occasion, given: Given) =>
+        told.push([player, cityState, occasion, given.kind, given.amount])
+    );
+    givePresents(game, 'feast', free, held);
+    // A city state isn't given anything.
+    givePresents(game, 'feast', held, held);
+
+    expect(relics).eql([{ player: free }]);
+    expect(told).eql([[free, held, 'feast', 'Relic', 1]]);
+    expect(goldTreasury(game, free)!.value()).equal(0);
   });
 });
 
@@ -640,6 +771,13 @@ describe('A saved game', (): void => {
 
     meet(free, held);
     goldTreasury(game, free)!.set(500);
+    game.rules.register(
+      new Present(
+        new Effect((_: Occasion, player: Player) =>
+          goldPresent(game, player, 45)
+        )
+      )
+    );
     giveGift(game, free, held, 200);
     addInfluence(game, free, held, 20);
     wrong(game, other, second);
@@ -649,6 +787,8 @@ describe('A saved game', (): void => {
         loaded.players.entries().find((one) => one.id() === player.id())!,
       influence = loaded.extension(influences).between(same(free), same(held))!;
 
+    // Nothing given again as it's loaded.
+    expect(goldTreasury(loaded, same(free))!.value()).equal(300);
     expect(typeOf(loaded, same(held))).equal(Learned);
     expect(typeOf(loaded, same(second))).equal(Festive);
     expect(allyOf(loaded, same(held))).equal(same(free));

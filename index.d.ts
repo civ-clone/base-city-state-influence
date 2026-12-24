@@ -3,6 +3,7 @@ export * from './CityStateType';
 export * from './Influence';
 export * from './PlayerActions/CityStateActions';
 export * from './bonuses';
+export * from './presents';
 export * from './registerCityStateInfluence';
 export * from './report';
 export * from './standing';

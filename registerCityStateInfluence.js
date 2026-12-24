@@ -16,6 +16,7 @@ const Spawn_1 = require("@civ-clone/core-player/Rules/Spawn");
 const TurnStart_1 = require("@civ-clone/core-player/Rules/TurnStart");
 const CityState_1 = require("@civ-clone/base-city-state/CityState");
 const types_1 = require("./types");
+const presents_1 = require("./presents");
 const cityStateOf_1 = require("@civ-clone/base-city-state/cityStateOf");
 const bonuses_1 = require("./bonuses");
 /** The ids of the rules `registerCityStateInfluence` adds. */
@@ -39,7 +40,8 @@ const registered = new WeakSet();
  * - a city state that loses its city, and a player who is out of the game, end the influence between them and others;
  * - a player whose units are on a city state's land as their turn starts is told what that costs, before it costs
  *   them anything (`reviewLand`), if a rule set hasn't had them told as they got there (`tellOfLand`);
- * - a player who meets a city state is told of by the engine's event `city-state:met`;
+ * - a player who meets a city state is given what the rules say (`Rules/Present`), and is told of, with that, by the
+ *   engine's event `city-state:met`;
  * - a player can send gifts, and ask for peace, while there is a city state to take them.
  *
  * The numbers are left to rules (`InfluenceNumber`, `GiftWorth`, `GiftsOffered`, `BonusGrowth`), as is what peace is
@@ -67,7 +69,9 @@ const registerCityStateInfluence = (game) => {
     })), new Lost_1.default(exports.influenceRuleIds.fell, hasAny(), new Criterion_1.default((city, loser) => (0, cityStateOf_1.isCityState)(game, loser)), new Effect_1.default((city, loser, by) => (0, standing_1.cityStateFell)(game, loser, by))), new Created_1.default(exports.influenceRuleIds.met, hasAny(), new Criterion_1.default((interaction) => interaction instanceof Contact_1.default), new Effect_1.default((interaction) => {
         const players = interaction.players(), cityState = players.find((player) => (0, cityStateOf_1.isCityState)(game, player)), player = players.find((player) => (0, standing_1.seeksInfluence)(game, player));
         if (cityState !== undefined && player !== undefined) {
-            game.engine.emit('city-state:met', player, cityState);
+            const presents = (0, presents_1.handOverPresents)(game, 'met', player, cityState);
+            game.engine.emit('city-state:met', player, cityState, presents);
+            (0, presents_1.tellOfPresents)(game, 'met', player, cityState, presents);
         }
     })), new Action_1.default(exports.influenceRuleIds.actions, hasAny(), new Effect_1.default((player) => {
         if (!(0, standing_1.seeksInfluence)(game, player)) {

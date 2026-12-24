@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.reviewLand = exports.tellOfLand = exports.knowsOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
+exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.hasFallen = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.reviewLand = exports.tellOfLand = exports.knowsOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
@@ -287,6 +287,10 @@ const loseWithOthers = (game, player, cityState) => (0, exports.standingCityStat
     .forEach((other) => (0, exports.addInfluence)(game, player, other, -(0, exports.influenceNumber)(game, 'wronged-others', player, other)));
 // City states that have lost their city, each with whoever every other one has already been told took it.
 const fallen = new WeakMap();
+/** Whether `cityState` has lost its city, or is out of the game: not one that has yet to found it. */
+const hasFallen = (game, cityState) => !(0, exports.stands)(game, cityState) &&
+    (fallen.has(cityState) || !game.players.includes(cityState));
+exports.hasFallen = hasFallen;
 const tellOthers = (game, player, cityState) => {
     const told = fallen.get(cityState);
     if (told === null || told === void 0 ? void 0 : told.has(player)) {
