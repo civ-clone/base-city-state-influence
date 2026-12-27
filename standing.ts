@@ -20,16 +20,34 @@ import { isCityState } from '@civ-clone/base-city-state/cityStateOf';
 /** How a player stands with a city state. Its ally is its friend too. */
 export type Standing = 'none' | 'friend' | 'ally';
 
+// What the rules answer for one of the numbers, or null where none does.
+const answered = (
+  game: Game,
+  name: InfluenceNumberName,
+  player: Player,
+  cityState: Player
+): number | null => {
+  const answers = game.rules.process(InfluenceNumber, name, player, cityState);
+
+  return answers.length === 0
+    ? null
+    : answers.reduce((total: number, value: number) => total + value, 0);
+};
+
 /** One of the numbers influence works by, for `player` and `cityState` (`InfluenceNumber`). */
 export const influenceNumber = (
   game: Game,
   name: InfluenceNumberName,
   player: Player,
   cityState: Player
-): number =>
-  game.rules
-    .process(InfluenceNumber, name, player, cityState)
-    .reduce((total: number, value: number) => total + value, 0);
+): number => answered(game, name, player, cityState) ?? 0;
+
+/** The most influence `player` can have with `cityState`: as much as they can win, unless a rule sets a limit (`most`). */
+export const mostInfluence = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): number => answered(game, 'most', player, cityState) ?? Infinity;
 
 /** Whether `cityState` still stands: in the game, with its city. */
 export const stands = (game: Game, cityState: Player): boolean =>
@@ -173,7 +191,7 @@ export const changeAffairs = (
   });
 };
 
-/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have. */
+/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have (`mostInfluence`). */
 export const addInfluence = (
   game: Game,
   player: Player,
@@ -186,10 +204,7 @@ export const addInfluence = (
     influence.setValue(
       Math.min(
         influence.value() + amount,
-        Math.max(
-          influence.value(),
-          influenceNumber(game, 'most', player, cityState)
-        )
+        Math.max(influence.value(), mostInfluence(game, player, cityState))
       )
     );
   });
@@ -288,31 +303,80 @@ export const reviewLand = (game: Game, player: Player): void =>
     }
   });
 
+// What `value` is once `player` has paid for ending a turn on `cityState`'s land, if they're to: once they've been told.
+const afterLand = (
+  game: Game,
+  player: Player,
+  cityState: Player,
+  value: number
+): number => {
+  const cost = knowsOfLand(player, cityState)
+    ? landCost(game, player, cityState)
+    : 0;
+
+  return cost > 0 && isOnLand(game, player, cityState)
+    ? Math.max(
+        Math.min(
+          value,
+          influenceNumber(game, 'on-land-least', player, cityState)
+        ),
+        value - cost
+      )
+    : value;
+};
+
+// What `value` is a turn later, on its way back to 0: down by `drift`, or up by `recovery` (`drift`, where no rule says).
+const afterDrift = (
+  game: Game,
+  player: Player,
+  cityState: Player,
+  value: number
+): number => {
+  const drift = (): number => influenceNumber(game, 'drift', player, cityState);
+
+  return value > 0
+    ? Math.max(0, value - Math.max(0, drift()))
+    : value < 0
+    ? Math.min(
+        0,
+        value +
+          Math.max(0, answered(game, 'recovery', player, cityState) ?? drift())
+      )
+    : 0;
+};
+
+/**
+ * How much `player`'s influence with `cityState` changes as their next turn starts, as things are: what ending this one on
+ *  its land costs them (`chargeForLand`), then a turn's drift (`driftInfluence`).
+ */
+export const influenceChange = (
+  game: Game,
+  player: Player,
+  cityState: Player
+): number => {
+  const value = influenceOf(game, player, cityState);
+
+  return (
+    afterDrift(
+      game,
+      player,
+      cityState,
+      afterLand(game, player, cityState, value)
+    ) - value
+  );
+};
+
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
  *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
  */
 export const chargeForLand = (game: Game, player: Player): void =>
   standingCityStates(game).forEach((cityState): void => {
-    const cost = landCost(game, player, cityState),
-      value = influenceOf(game, player, cityState),
-      least = Math.min(
-        value,
-        influenceNumber(game, 'on-land-least', player, cityState)
-      );
+    const value = influenceOf(game, player, cityState),
+      after = afterLand(game, player, cityState, value);
 
-    if (
-      cost > 0 &&
-      value > least &&
-      knowsOfLand(player, cityState) &&
-      isOnLand(game, player, cityState)
-    ) {
-      addInfluence(
-        game,
-        player,
-        cityState,
-        Math.max(least, value - cost) - value
-      );
+    if (after !== value) {
+      addInfluence(game, player, cityState, after - value);
     }
   });
 
@@ -324,19 +388,13 @@ export const driftInfluence = (game: Game, player: Player): void =>
     .filter(
       (influence) => influence.player() === player && influence.value() !== 0
     )
-    .forEach((influence): void => {
-      const drift = Math.max(
-          0,
-          influenceNumber(game, 'drift', player, influence.cityState())
-        ),
-        value = influence.value();
-
+    .forEach((influence): void =>
       changeAffairs(game, influence.cityState(), () =>
         influence.setValue(
-          Math.sign(value) * Math.max(0, Math.abs(value) - drift)
+          afterDrift(game, player, influence.cityState(), influence.value())
         )
-      );
-    });
+      )
+    );
 
 /** Whether `player` can send `cityState` gifts that count: they've met, and are at peace. */
 export const mayGive = (
@@ -385,7 +443,7 @@ export const giftsFor = (
 
   const lately = giftsLately(game, player, cityState),
     room =
-      influenceNumber(game, 'most', player, cityState) -
+      mostInfluence(game, player, cityState) -
       influenceOf(game, player, cityState);
 
   return (

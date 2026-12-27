@@ -7,6 +7,7 @@ import {
   giftsFor,
   giveGift,
   goldTreasury,
+  influenceChange,
   influenceOf,
   makePeace,
   mayGive,
@@ -74,6 +75,7 @@ const numbers: Record<InfluenceNumberName, number> = {
   ally: 60,
   most: 100,
   drift: 1,
+  recovery: 1,
   'gift-window': 10,
   wronged: -60,
   'wronged-others': 10,
@@ -223,12 +225,77 @@ describe('Influence', (): void => {
     expect(standingWith(game, free, held)).equal('friend');
   });
 
+  it('should have no limit where no rule sets one', async (): Promise<void> => {
+    const { free, game, held, meet } = await start();
+
+    meet(free, held);
+    game.rules.unregister(
+      ...game.rules
+        .entries()
+        .filter((rule: { id(): string }) => rule.id() === 'test:most')
+    );
+    addInfluence(game, free, held, 500);
+
+    expect(influenceOf(game, free, held)).equal(500);
+    expect(giftsFor(game, free, held).map(({ worth }) => worth)).eql([11, 48]);
+    expect(cityStateReport(game, free)[0]).to.include({
+      change: -1,
+      influence: 500,
+      most: null,
+    });
+  });
+
+  it('should fade as fast as the rules say, and come back from below 0 as fast as they say of that', async (): Promise<void> => {
+    const { free, game, held } = await start(),
+      turn = (): number[] => {
+        const change = influenceChange(game, free, held);
+
+        driftInfluence(game, free);
+
+        return [change, influenceOf(game, free, held)];
+      };
+
+    game.rules.register(
+      new InfluenceNumber(
+        new Criterion((asked: InfluenceNumberName) => asked === 'drift'),
+        new Effect((): number => -0.5)
+      )
+    );
+
+    expect(turn()).eql([0, 0]);
+    addInfluence(game, free, held, 1);
+    expect([turn(), turn(), turn()]).eql([
+      [-0.5, 0.5],
+      [-0.5, 0],
+      [0, 0],
+    ]);
+    addInfluence(game, free, held, -1.5);
+    expect([turn(), turn()]).eql([
+      [1, -0.5],
+      [0.5, 0],
+    ]);
+
+    // As fast as it fades, where no rule says.
+    game.rules.unregister(
+      ...game.rules
+        .entries()
+        .filter((rule: { id(): string }) => rule.id() === 'test:recovery')
+    );
+    addInfluence(game, free, held, -1);
+    expect(turn()).eql([0.5, -0.5]);
+  });
+
   it('should be lost by a turn on its land, but not by its friends or in a war', async (): Promise<void> => {
     const { free, game, held, meet, other, second } = await start(),
       on = new Set<Player>([free]),
       told: unknown[][] = [],
       turn = (): number => {
+        const said =
+          influenceOf(game, free, held) + influenceChange(game, free, held);
+
         game.rules.process(TurnStart, free);
+        // It's told beforehand what each turn does.
+        expect(influenceOf(game, free, held)).equal(said);
 
         return influenceOf(game, free, held);
       };
@@ -608,6 +675,7 @@ describe('A player’s city states', (): void => {
       civilization: 'Testers',
       type: 'Learned',
       influence: 31,
+      change: -1,
       standing: 'friend',
       friendAt: 30,
       allyAt: 60,

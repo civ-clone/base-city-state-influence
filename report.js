@@ -12,16 +12,17 @@ const cityStateReport = (game, player) => !(0, standing_1.seeksInfluence)(game, 
     : (0, standing_1.standingCityStates)(game)
         .filter((cityState) => (0, standing_1.haveMet)(game, player, cityState))
         .map((cityState) => {
-        const Type = (0, types_1.typeOf)(game, cityState), ally = (0, standing_1.allyOf)(game, cityState);
+        const Type = (0, types_1.typeOf)(game, cityState), ally = (0, standing_1.allyOf)(game, cityState), most = (0, standing_1.mostInfluence)(game, player, cityState);
         return {
             id: cityState.id(),
             civilization: civilizationOf(cityState),
             type: Type === null ? null : Type.name,
             influence: (0, standing_1.influenceOf)(game, player, cityState),
+            change: (0, standing_1.influenceChange)(game, player, cityState),
             standing: (0, standing_1.standingWith)(game, player, cityState),
             friendAt: (0, standing_1.influenceNumber)(game, 'friend', player, cityState),
             allyAt: (0, standing_1.influenceNumber)(game, 'ally', player, cityState),
-            most: (0, standing_1.influenceNumber)(game, 'most', player, cityState),
+            most: Number.isFinite(most) ? most : null,
             landCost: (0, standing_1.landCost)(game, player, cityState),
             onLand: (0, standing_1.isOnLand)(game, player, cityState),
             ally: ally === null

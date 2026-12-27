@@ -11,6 +11,12 @@ export declare const influenceNumber: (
   player: Player,
   cityState: Player
 ) => number;
+/** The most influence `player` can have with `cityState`: as much as they can win, unless a rule sets a limit (`most`). */
+export declare const mostInfluence: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => number;
 /** Whether `cityState` still stands: in the game, with its city. */
 export declare const stands: (game: Game, cityState: Player) => boolean;
 /** The city states of `game` that still stand. */
@@ -57,7 +63,7 @@ export declare const changeAffairs: (
   cityState: Player,
   change: () => void
 ) => void;
-/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have. */
+/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have (`mostInfluence`). */
 export declare const addInfluence: (
   game: Game,
   player: Player,
@@ -101,6 +107,15 @@ export declare const tellOfLand: (
  *  met, or made peace, or are friends no longer, or its land has grown around their units.
  */
 export declare const reviewLand: (game: Game, player: Player) => void;
+/**
+ * How much `player`'s influence with `cityState` changes as their next turn starts, as things are: what ending this one on
+ *  its land costs them (`chargeForLand`), then a turn's drift (`driftInfluence`).
+ */
+export declare const influenceChange: (
+  game: Game,
+  player: Player,
+  cityState: Player
+) => number;
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
  *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
