@@ -21,12 +21,14 @@ export type ReportedCityState = {
   civilization: string;
   type: string | null;
   influence: number;
+  /** How much that changes as their next turn starts, as things are now. */
+  change: number;
   standing: Standing;
   /** The influence each standing needs. */
   friendAt: number;
   allyAt: number;
-  /** The most influence they can have. */
-  most: number;
+  /** The most influence they can have, or null for no limit. */
+  most: number | null;
   /** The influence each turn that ends with units of theirs on its land costs them, and whether any are there now. */
   landCost: number;
   onLand: boolean;

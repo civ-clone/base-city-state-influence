@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.hasFallen = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.reviewLand = exports.tellOfLand = exports.knowsOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.influenceNumber = void 0;
+exports.dropDefeated = exports.cityStateFell = exports.makePeace = exports.endWar = exports.turnsToPeace = exports.wrong = exports.fought = exports.hasFallen = exports.giveGift = exports.goldTreasury = exports.giftsFor = exports.giftsLately = exports.mayGive = exports.driftInfluence = exports.chargeForLand = exports.influenceChange = exports.reviewLand = exports.tellOfLand = exports.knowsOfLand = exports.TOLD_FOR = exports.landCost = exports.isOnLand = exports.addInfluence = exports.changeAffairs = exports.atPeaceWith = exports.atWarWith = exports.standingWith = exports.allyOf = exports.influenceOf = exports.haveMet = exports.seeksInfluence = exports.standingCityStates = exports.stands = exports.mostInfluence = exports.influenceNumber = void 0;
 const CityStateAffairs_1 = require("./CityStateAffairs");
 const Influence_1 = require("./Influence");
 const InfluenceNumber_1 = require("./Rules/InfluenceNumber");
@@ -16,11 +16,19 @@ const CityState_1 = require("@civ-clone/base-city-state/CityState");
 const bonuses_1 = require("./bonuses");
 const isBarbarian_1 = require("@civ-clone/base-civilization-barbarian/isBarbarian");
 const cityStateOf_1 = require("@civ-clone/base-city-state/cityStateOf");
+// What the rules answer for one of the numbers, or null where none does.
+const answered = (game, name, player, cityState) => {
+    const answers = game.rules.process(InfluenceNumber_1.default, name, player, cityState);
+    return answers.length === 0
+        ? null
+        : answers.reduce((total, value) => total + value, 0);
+};
 /** One of the numbers influence works by, for `player` and `cityState` (`InfluenceNumber`). */
-const influenceNumber = (game, name, player, cityState) => game.rules
-    .process(InfluenceNumber_1.default, name, player, cityState)
-    .reduce((total, value) => total + value, 0);
+const influenceNumber = (game, name, player, cityState) => { var _a; return (_a = answered(game, name, player, cityState)) !== null && _a !== void 0 ? _a : 0; };
 exports.influenceNumber = influenceNumber;
+/** The most influence `player` can have with `cityState`: as much as they can win, unless a rule sets a limit (`most`). */
+const mostInfluence = (game, player, cityState) => { var _a; return (_a = answered(game, 'most', player, cityState)) !== null && _a !== void 0 ? _a : Infinity; };
+exports.mostInfluence = mostInfluence;
 /** Whether `cityState` still stands: in the game, with its city. */
 const stands = (game, cityState) => game.players.includes(cityState) &&
     game.cities.getByPlayer(cityState).some((city) => !city.destroyed());
@@ -112,10 +120,10 @@ const changeAffairs = (game, cityState, change) => {
     });
 };
 exports.changeAffairs = changeAffairs;
-/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have. */
+/** Gives `player` `amount` more influence with `cityState`, or less, up to the most they can have (`mostInfluence`). */
 const addInfluence = (game, player, cityState, amount) => (0, exports.changeAffairs)(game, cityState, () => {
     const influence = game.extension(Influence_1.influences).forPair(player, cityState);
-    influence.setValue(Math.min(influence.value() + amount, Math.max(influence.value(), (0, exports.influenceNumber)(game, 'most', player, cityState))));
+    influence.setValue(Math.min(influence.value() + amount, Math.max(influence.value(), (0, exports.mostInfluence)(game, player, cityState))));
 });
 exports.addInfluence = addInfluence;
 /** Whether `player` has a unit on `cityState`'s land (`OnLand`). */
@@ -186,17 +194,43 @@ const reviewLand = (game, player) => (0, exports.standingCityStates)(game).forEa
     }
 });
 exports.reviewLand = reviewLand;
+// What `value` is once `player` has paid for ending a turn on `cityState`'s land, if they're to: once they've been told.
+const afterLand = (game, player, cityState, value) => {
+    const cost = (0, exports.knowsOfLand)(player, cityState)
+        ? (0, exports.landCost)(game, player, cityState)
+        : 0;
+    return cost > 0 && (0, exports.isOnLand)(game, player, cityState)
+        ? Math.max(Math.min(value, (0, exports.influenceNumber)(game, 'on-land-least', player, cityState)), value - cost)
+        : value;
+};
+// What `value` is a turn later, on its way back to 0: down by `drift`, or up by `recovery` (`drift`, where no rule says).
+const afterDrift = (game, player, cityState, value) => {
+    var _a;
+    const drift = () => (0, exports.influenceNumber)(game, 'drift', player, cityState);
+    return value > 0
+        ? Math.max(0, value - Math.max(0, drift()))
+        : value < 0
+            ? Math.min(0, value +
+                Math.max(0, (_a = answered(game, 'recovery', player, cityState)) !== null && _a !== void 0 ? _a : drift()))
+            : 0;
+};
+/**
+ * How much `player`'s influence with `cityState` changes as their next turn starts, as things are: what ending this one on
+ *  its land costs them (`chargeForLand`), then a turn's drift (`driftInfluence`).
+ */
+const influenceChange = (game, player, cityState) => {
+    const value = (0, exports.influenceOf)(game, player, cityState);
+    return (afterDrift(game, player, cityState, afterLand(game, player, cityState, value)) - value);
+};
+exports.influenceChange = influenceChange;
 /**
  * `player` loses influence with each city state they've ended a turn on the land of (`landCost`), however many units they
  *  have there, once they've been told. It takes them no lower than `on-land-least`: a trespasser, not an enemy.
  */
 const chargeForLand = (game, player) => (0, exports.standingCityStates)(game).forEach((cityState) => {
-    const cost = (0, exports.landCost)(game, player, cityState), value = (0, exports.influenceOf)(game, player, cityState), least = Math.min(value, (0, exports.influenceNumber)(game, 'on-land-least', player, cityState));
-    if (cost > 0 &&
-        value > least &&
-        (0, exports.knowsOfLand)(player, cityState) &&
-        (0, exports.isOnLand)(game, player, cityState)) {
-        (0, exports.addInfluence)(game, player, cityState, Math.max(least, value - cost) - value);
+    const value = (0, exports.influenceOf)(game, player, cityState), after = afterLand(game, player, cityState, value);
+    if (after !== value) {
+        (0, exports.addInfluence)(game, player, cityState, after - value);
     }
 });
 exports.chargeForLand = chargeForLand;
@@ -205,10 +239,7 @@ const driftInfluence = (game, player) => game
     .extension(Influence_1.influences)
     .entries()
     .filter((influence) => influence.player() === player && influence.value() !== 0)
-    .forEach((influence) => {
-    const drift = Math.max(0, (0, exports.influenceNumber)(game, 'drift', player, influence.cityState())), value = influence.value();
-    (0, exports.changeAffairs)(game, influence.cityState(), () => influence.setValue(Math.sign(value) * Math.max(0, Math.abs(value) - drift)));
-});
+    .forEach((influence) => (0, exports.changeAffairs)(game, influence.cityState(), () => influence.setValue(afterDrift(game, player, influence.cityState(), influence.value()))));
 exports.driftInfluence = driftInfluence;
 /** Whether `player` can send `cityState` gifts that count: they've met, and are at peace. */
 const mayGive = (game, player, cityState) => (0, cityStateOf_1.isCityState)(game, cityState) &&
@@ -237,7 +268,7 @@ const giftsFor = (game, player, cityState) => {
     if (!(0, exports.mayGive)(game, player, cityState)) {
         return [];
     }
-    const lately = (0, exports.giftsLately)(game, player, cityState), room = (0, exports.influenceNumber)(game, 'most', player, cityState) -
+    const lately = (0, exports.giftsLately)(game, player, cityState), room = (0, exports.mostInfluence)(game, player, cityState) -
         (0, exports.influenceOf)(game, player, cityState);
     return ([
         ...new Set(game.rules.process(GiftsOffered_1.default, player, cityState).flat()),

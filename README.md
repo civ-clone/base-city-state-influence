@@ -21,7 +21,8 @@ gives them as rules.
   peace made any other way. `makePeace` asks for it, once they've stopped fighting for
   `peace-after` turns.
 - **The numbers** are rules whose answers are added up, so a package can move one without taking its rule's place:
-  `InfluenceNumber` (what a friend and an ally need, the drift and so on), `GiftsOffered`, `GiftWorth` and `BonusGrowth`.
+  `InfluenceNumber` (what a friend and an ally need, how fast influence fades, and so on), `GiftsOffered`, `GiftWorth` and
+  `BonusGrowth`. There's no limit to influence unless one sets it (`most`). `influenceChange` says what a turn will change.
 - **Events.** `city-state:met` (the player, the city state, what it gave them), `city-state:present` (the player, the city
   state, the occasion, the present), `city-state:standing-changed` (the player, the city state,
   their standing now and before, and its ally), and `city-state:on-land` (the player, the city state, what each turn there

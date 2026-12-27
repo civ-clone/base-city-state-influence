@@ -4,10 +4,12 @@ import {
   allyOf,
   giftsFor,
   haveMet,
+  influenceChange,
   influenceNumber,
   influenceOf,
   isOnLand,
   landCost,
+  mostInfluence,
   seeksInfluence,
   standingCityStates,
   standingWith,
@@ -34,12 +36,14 @@ export type ReportedCityState = {
   civilization: string;
   type: string | null;
   influence: number;
+  /** How much that changes as their next turn starts, as things are now. */
+  change: number;
   standing: Standing;
   /** The influence each standing needs. */
   friendAt: number;
   allyAt: number;
-  /** The most influence they can have. */
-  most: number;
+  /** The most influence they can have, or null for no limit. */
+  most: number | null;
   /** The influence each turn that ends with units of theirs on its land costs them, and whether any are there now. */
   landCost: number;
   onLand: boolean;
@@ -65,17 +69,19 @@ export const cityStateReport = (
         .filter((cityState) => haveMet(game, player, cityState))
         .map((cityState) => {
           const Type = typeOf(game, cityState),
-            ally = allyOf(game, cityState);
+            ally = allyOf(game, cityState),
+            most = mostInfluence(game, player, cityState);
 
           return {
             id: cityState.id(),
             civilization: civilizationOf(cityState),
             type: Type === null ? null : Type.name,
             influence: influenceOf(game, player, cityState),
+            change: influenceChange(game, player, cityState),
             standing: standingWith(game, player, cityState),
             friendAt: influenceNumber(game, 'friend', player, cityState),
             allyAt: influenceNumber(game, 'ally', player, cityState),
-            most: influenceNumber(game, 'most', player, cityState),
+            most: Number.isFinite(most) ? most : null,
             landCost: landCost(game, player, cityState),
             onLand: isOnLand(game, player, cityState),
             ally:
